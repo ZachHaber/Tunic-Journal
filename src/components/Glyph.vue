@@ -1,15 +1,29 @@
 <script setup lang="tsx">
 import { computed } from "vue";
-import type { DiagLine, GlyphData, GlyphHalf, VertLine } from "../types";
+import type { DiagLine, GlyphData, GlyphHalfData, VertLine } from "../types";
 
-const props = defineProps<{
-  centerLine?: boolean;
-  readonly?: boolean;
-  hidePlaceholders?: boolean;
-}>();
+const props = withDefaults(
+  defineProps<{
+    centerLine?: boolean;
+    readonly?: boolean;
+    hidePlaceholders?: boolean;
+    width?: number;
+    height?: number;
+  }>(),
+  {
+    width: 40,
+    /**
+     * The total height of the entire glyph
+     */
+    height: 60,
+  },
+);
 const model = defineModel<GlyphData>({ required: true });
-const cTOffset = 5;
-const width = 90;
+const cTOffsetFactor = 10 / 60;
+const cTOffset = computed(() => props.height * cTOffsetFactor);
+const centerlineHeight = computed(() => 2 + cTOffset.value * 2);
+const halfHeight = computed(() => (props.height - centerlineHeight.value) / 2);
+
 type LineBase = {
   x1: string;
   x2: string;
@@ -33,7 +47,7 @@ type Line = LineBase & {
         subProp: keyof VertLine;
       }
   );
-function glyphDataToLines(half?: GlyphHalf) {
+function glyphDataToLines(half?: GlyphHalfData) {
   const lines: Line[] = [];
   lines.push(
     {
@@ -107,9 +121,9 @@ function glyphDataToLines(half?: GlyphHalf) {
   );
   lines.push(
     {
-      x1: "0",
-      y1: "100%",
+      x1: "0%",
       x2: "50%",
+      y1: "100%",
       y2: "50%",
       active: !!half?.x.bl,
       type: "diag",
@@ -117,9 +131,9 @@ function glyphDataToLines(half?: GlyphHalf) {
       subProp: "bl",
     },
     {
-      x1: "0",
-      y1: "0%",
+      x1: "0%",
       x2: "50%",
+      y1: "0%",
       y2: "50%",
       active: !!half?.x.tl,
       type: "diag",
@@ -149,9 +163,9 @@ function glyphDataToLines(half?: GlyphHalf) {
   );
   lines.push(
     {
-      x1: "0",
-      y1: "50%",
+      x1: "0%",
       x2: "50%",
+      y1: "50%",
       y2: "100%",
       active: !!half?.tri.bl,
       type: "diag",
@@ -159,9 +173,9 @@ function glyphDataToLines(half?: GlyphHalf) {
       subProp: "bl",
     },
     {
-      x1: "0",
-      y1: "50%",
+      x1: "0%",
       x2: "50%",
+      y1: "50%",
       y2: "0%",
       active: !!half?.tri.tl,
       type: "diag",
@@ -170,8 +184,8 @@ function glyphDataToLines(half?: GlyphHalf) {
     },
     {
       x1: "50%",
-      y1: "100%",
       x2: "100%",
+      y1: "100%",
       y2: "50%",
       active: !!half?.tri.br,
       type: "diag",
@@ -180,8 +194,8 @@ function glyphDataToLines(half?: GlyphHalf) {
     },
     {
       x1: "50%",
-      y1: "0%",
       x2: "100%",
+      y1: "0%",
       y2: "50%",
       active: !!half?.tri.tr,
       type: "diag",
@@ -225,7 +239,10 @@ function toggleLine(half: "top" | "bottom", line: Line) {
 }
 function toggleCircle() {
   if (props.readonly) return;
-  model.value.circle = !model.value.circle;
+  model.value = {
+    ...model.value,
+    circle: !model.value.circle,
+  };
 }
 const centerLines = computed(() => {
   const lines: LineBase[] = [];
@@ -239,7 +256,7 @@ const centerLines = computed(() => {
       class: "left",
     });
   }
-  if (top.middle.bottom || top.tri.bl || top.tri.br) {
+  if (top.middle.bottom || top.tri.br /*|| top.tri.bl */) {
     lines.push({
       x1: "50%",
       x2: "50%",
@@ -247,7 +264,7 @@ const centerLines = computed(() => {
       y2: "50%",
     });
   }
-  if (top.right.bottom || top.x.br) {
+  if (top.right.bottom /*|| top.x.br*/) {
     lines.push({
       x1: "calc(100% - var(--s-width)/2)",
       x2: "calc(100% - var(--s-width)/2)",
@@ -272,9 +289,17 @@ circle {
   --s-width: calc(var(--s-width-base) * var(--s-width-mult));
   pointer-events: none;
   stroke: var(--text-h);
+  stroke-linecap: round;
+  /* stroke-miterlimit: 20;
+  stroke-linejoin: miter; */
 }
 .placeholder {
-  --s-width: calc(var(--s-width-base) * 2 * var(--s-width-mult));
+  --s-width: round(
+    up,
+    calc(var(--s-width-base) * 2.5 * var(--s-width-mult)),
+    1px
+  );
+  opacity: 0.5;
   stroke: var(--gray-8);
   &:hover {
     stroke: var(--gray-5);
@@ -288,11 +313,11 @@ circle {
   }
 }
 .glyph:not(:first-child) .left {
-  --s-width-mult: 0.5;
+  --s-width-mult: 0.7;
 }
 
 .glyph:not(:last-child) .right {
-  --s-width-mult: 0.5;
+  --s-width-mult: 0.7;
 }
 .glyph:has(+ .glyph .top .placeholder.top.left:hover)
   .top
@@ -346,11 +371,13 @@ svg {
   --s-width-mult: 1;
   --s-width: calc(var(--s-width-base) * var(--s-width-mult));
   --circ-radius: calc(var(--s-width-base) * 2 * var(--s-width-mult));
+  user-select: none;
+  /* overflow: visible; */
 }
 </style>
 <template>
   <div class="glyph">
-    <svg view-box="0 0 200 200" :width="width" height="100px" class="top">
+    <svg view-box="0 0 100 100" :width="width" :height="halfHeight" class="top">
       <template
         v-for="line of topLines"
         :key="`${line.property}${line.subProp}`"
@@ -386,7 +413,7 @@ svg {
       v-if="centerLine"
       view-box="0 0 200 200"
       :width="width"
-      :height="2 + cTOffset + cTOffset"
+      :height="centerlineHeight"
     >
       <line
         class="stroke"
@@ -403,7 +430,12 @@ svg {
         y2="50%"
       ></line>
     </svg>
-    <svg view-box="0 0 200 200" :width="width" height="100px" class="bottom">
+    <svg
+      view-box="0 0 200 200"
+      :width="width"
+      :height="halfHeight"
+      class="bottom"
+    >
       <template
         v-for="line of bottomLines"
         :key="`${line.property}${line.subProp}`"

@@ -299,7 +299,7 @@ code {
 }
 
 @property --s-width{
-  syntax: "<length>";
+  syntax: "<length>|<percentage>";
   inherits: true;
   initial-value: 2px;
 }
@@ -311,7 +311,7 @@ code {
 }
 
 @property --s-width-base{
-  syntax: "<length>";
+  syntax: "<length>|<percentage>";
   inherits: true;
   initial-value: 3px;
 }

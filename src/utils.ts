@@ -1,4 +1,49 @@
-import type { DiagLine, GlyphData, Word } from "./types";
+import type { Get, Paths } from "type-fest";
+import type {
+  DiagLine,
+  GlyphData,
+  GlyphHalf,
+  GlyphHalfData,
+  GlyphSide,
+  Word,
+} from "./types";
+
+export function objectEntries<T extends object>(
+  obj: T,
+): [keyof T, T[keyof T]][] {
+  return Object.entries(obj) as [keyof T, T[keyof T]][];
+}
+export function objectKeys<T extends object>(obj: T): (keyof T)[] {
+  return Object.keys(obj) as (keyof T)[];
+}
+
+export function getDeep<T extends object, K extends Paths<T> & string>(
+  obj: T,
+  path: K,
+): Get<T, K> {
+  const paths = path.split(".");
+  let value: any = obj;
+  for (const key of paths) {
+    if (obj == null) return undefined as Get<T, K>;
+    value = value[key];
+  }
+  return value;
+}
+export function setDeep<T extends object, K extends Paths<T> & string>(
+  obj: T,
+  path: K,
+  newValue: Get<T, K>,
+): void {
+  const paths = path.split(".");
+  let value: any = obj;
+  for (let i = 0; i < paths.length - 1; ++i) {
+    if (obj == null || typeof obj !== "object") return;
+    const key = paths[i];
+    value = value[key];
+  }
+  if (obj == null || typeof obj !== "object") return;
+  value[paths.at(-1)!] = newValue;
+}
 
 export const getInitialGlyph = (): GlyphData => ({
   top: {
@@ -53,8 +98,8 @@ export const getInitialGlyph = (): GlyphData => ({
       tr: false,
     },
   },
-
   circle: false,
+  hash: "",
 });
 
 export function glyphIsEmpty(
@@ -101,16 +146,19 @@ export function setGlyphSideEqual(
   glyphB: GlyphData,
   sideB: "left" | "right",
 ): GlyphData {
-  return {
+  const newGlyph: GlyphData = {
     ...glyphA,
     bottom: { ...glyphA.bottom, [sideA]: { ...glyphB.bottom[sideB] } },
     top: { ...glyphA.top, [sideA]: { ...glyphB.top[sideB] } },
   };
+  newGlyph.hash = hashGlyph(newGlyph, undefined, true);
+  return newGlyph;
 }
 
 export function hashGlyph(
   glyph: GlyphData,
   ignoreSides?: ("left" | "right")[],
+  force?: boolean,
 ): string {
   let hash = "";
   const verts = ["left", "middle", "right"] as const;
@@ -152,9 +200,126 @@ export function hashGlyph(
 export function hashWord(word: Word, force?: boolean): string {
   if (!force && word.hash) return word.hash;
   let hash = "";
-  for (const [index, glyph] of word.glyphs.entries()) {
-    const glyphHash = hashGlyph(glyph, index > 0 ? ["left"] : undefined);
+  for (const glyph of word.glyphs) {
+    const glyphHash = hashGlyph(glyph, undefined, force);
     hash += `${hash ? "_" : ""}g:${glyphHash}`;
   }
   return hash;
+}
+
+const sideProperties = {
+  left: [
+    "left.bottom",
+    "left.top",
+    "middle.bottom",
+    "middle.top",
+    "tri.bl",
+    "tri.tl",
+    "x.bl",
+    "x.tl",
+  ],
+  right: [
+    "right.bottom",
+    "right.top",
+    "middle.bottom",
+    "middle.top",
+    "tri.br",
+    "tri.tr",
+    "x.br",
+    "x.tr",
+  ],
+} satisfies Record<GlyphSide, Paths<GlyphHalfData>[]>;
+const sidePropertyMapping = {
+  left: {
+    "left.bottom": "middle.bottom",
+    "left.top": "middle.top",
+    "middle.bottom": "right.bottom",
+    "middle.top": "right.top",
+    "tri.bl": "x.br",
+    "tri.tl": "x.tr",
+    "x.bl": "tri.br",
+    "x.tl": "tri.tr",
+  } satisfies Record<
+    (typeof sideProperties)["left"][number],
+    (typeof sideProperties)["right"][number]
+  >,
+  right: {
+    "right.bottom": "middle.bottom",
+    "right.top": "middle.top",
+    "middle.bottom": "left.bottom",
+    "middle.top": "left.top",
+    "tri.br": "x.bl",
+    "tri.tr": "x.tl",
+    "x.br": "tri.bl",
+    "x.tr": "tri.tl",
+  } satisfies Record<
+    (typeof sideProperties)["right"][number],
+    (typeof sideProperties)["left"][number]
+  >,
+} satisfies Record<GlyphSide, Record<string, string>>;
+
+export function applyGlyphSideHalf(
+  applyTo: GlyphData | undefined,
+  applyToSide: GlyphSide,
+  applyFrom: GlyphData,
+  applyFromSide: GlyphSide,
+  half: "top" | "bottom",
+  {
+    keepOtherSide = true,
+    keepOtherHalf = true,
+    circle = half === "top" ? "keep" : "apply",
+  }: {
+    /**
+     * @default true
+     */
+    keepOtherSide?: boolean;
+    /**
+     * @default true
+     */
+    keepOtherHalf?: boolean;
+    /**
+     * Only applies when the half is either `bottom` or `keepOtherHalf` is enabled
+     * - apply: applies the circle from applyFrom
+     * - keep: keeps whatever circle exists already
+     * - boolean: applies directly to the circle
+     * @default `keep`|`apply`  based on which half
+     */
+    circle?: "apply" | "keep" | boolean;
+  } = {},
+): GlyphData {
+  const glyph = getInitialGlyph();
+  const otherSide: GlyphSide = applyToSide === "left" ? "right" : "left";
+  const otherHalf: GlyphHalf = half === "top" ? "bottom" : "top";
+  for (const key of sideProperties[applyToSide]) {
+    const fromKey =
+      applyFromSide === applyToSide
+        ? key
+        : sidePropertyMapping[applyToSide][
+            key as keyof (typeof sidePropertyMapping)[typeof applyToSide]
+          ];
+    setDeep(glyph[half], key, getDeep(applyFrom[half], fromKey));
+  }
+  if (half === "bottom" || keepOtherHalf) {
+    if (circle === "keep") {
+      glyph.circle = applyTo?.circle ?? false;
+    } else if (circle === "apply") {
+      glyph.circle = applyFrom.circle;
+    } else {
+      glyph.circle = circle;
+    }
+  }
+  if (applyTo && keepOtherSide) {
+    for (const key of sideProperties[otherSide]) {
+      setDeep(glyph[half], key, getDeep(applyTo[half], key));
+    }
+  }
+  if (applyTo && keepOtherHalf) {
+    for (const keys of Object.values(sideProperties)) {
+      for (const key of keys) {
+        setDeep(glyph[otherHalf], key, getDeep(applyTo[otherHalf], key));
+      }
+    }
+  }
+  glyph.hash = hashGlyph(glyph);
+  return glyph;
 }

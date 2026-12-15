@@ -8,7 +8,9 @@ export interface DiagLine {
   bl: boolean;
   br: boolean;
 }
-export interface GlyphHalf {
+export type GlyphSide = "left" | "right";
+export type GlyphHalf = "top" | "bottom";
+export interface GlyphHalfData {
   left: VertLine;
   middle: VertLine;
   right: VertLine;
@@ -23,17 +25,16 @@ export interface GlyphHalf {
    */
   tri: DiagLine;
 }
-export interface GlyphData {
-  top: GlyphHalf;
-  bottom: GlyphHalf;
+export interface GlyphData extends Record<GlyphHalf, GlyphHalfData> {
   circle: boolean;
+  hash: string;
 }
 export interface Candidate {
   def: string;
   /**
    * 0 is high, 1 is low, 2 is *very* low
    */
-  potential: number;
+  uncertainty: number;
 }
 
 export interface Word {
@@ -41,4 +42,6 @@ export interface Word {
   defs: Candidate[];
   hash: string;
   context: string;
+  pages: number[];
+  categories: string[];
 }
