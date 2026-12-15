@@ -3,7 +3,7 @@ import { reactive, ref } from "vue";
 import type { Word } from "../types.ts";
 import { getInitialGlyph } from "../utils";
 import FormWord from "./editors/FormWord.vue";
-import Glyph from "./Glyph.vue";
+import Glyphs from "./editors/Glyphs.vue";
 
 const open = ref(false);
 const centerline = ref(true);
@@ -128,20 +128,13 @@ function addDefinition() {
                   )
                   .join("/")
               }}
-              <!-- For some reason, the svgs don't re-render properly when the stroke-width changes via css-->
               <div class="glyphs" @click="wordEditIndex = wordIndex">
-                <Glyph
-                  :key="`${glyphIndex}${word.glyphs.length}`"
-                  v-for="(glyph, glyphIndex) of word.glyphs"
-                  :modelValue="glyph"
+                <Glyphs
+                  :modelValue="
+                    word.glyphs.length ? word.glyphs : [getInitialGlyph()]
+                  "
                   :centerLine="centerline"
                   readonly
-                />
-                <Glyph
-                  v-if="!word.glyphs.length"
-                  :modelValue="getInitialGlyph()"
-                  readonly
-                  :centerLine="centerline"
                 />
               </div>
             </div>

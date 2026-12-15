@@ -298,11 +298,6 @@ code {
   }
 }
 
-@property --s-width{
-  syntax: "<length>|<percentage>";
-  inherits: true;
-  initial-value: 2px;
-}
 
 @property --s-width-mult{
   syntax: "<number>";
@@ -310,8 +305,14 @@ code {
   initial-value: 1;
 }
 
-@property --s-width-base{
-  syntax: "<length>|<percentage>";
+@property --s-width{
+  syntax: "<number>";
   inherits: true;
-  initial-value: 3px;
+  initial-value: 2;
+}
+
+@property --s-width-base{
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 3;
 }
