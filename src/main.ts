@@ -2,14 +2,11 @@ import { createApp } from "vue";
 import "vuetify/styles";
 import "unfonts.css";
 import "./style.css";
-import { createVuetify } from "vuetify";
-import * as components from "vuetify/components";
-import * as directives from "vuetify/directives";
+import "vue-toastify/index.css";
+import "vue-toastify/themes/dark.css";
 import App from "./App.vue";
+import plugin, { type Settings } from "vue-toastify";
+import { vuetify } from "./plugins/vuetify.ts";
 
-const vuetify = createVuetify({
-  components,
-  directives,
-});
-
-createApp(App).use(vuetify).mount("#app");
+const app = createApp(App);
+app.use(vuetify).use<Settings>(plugin, { iconEnabled: false }).mount("#app");

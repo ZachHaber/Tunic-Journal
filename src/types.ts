@@ -37,11 +37,38 @@ export interface Candidate {
   uncertainty: number;
 }
 
-export interface Word {
+export interface GlyphWord {
   glyphs: GlyphData[];
   defs: Candidate[];
   hash: string;
-  context: string;
+  context?: string;
   pages: number[];
   categories: string[];
+  type: "glyph";
+  color?: string;
+  id: number;
+}
+export interface TextWord {
+  type: "text";
+  color?: string;
+  text: string;
+  id: number;
+}
+export type Word = GlyphWord | TextWord;
+
+export type DBWord =
+  | (GlyphWord & {
+      defs_def: string[];
+      defs_uncertainty: number[];
+      glyphs_hash: string[];
+    })
+  | Exclude<Word, { type: "glyph" }>;
+export type WordType = Word["type"];
+
+export interface Phrase {
+  context: string;
+  centerline: boolean;
+  pages: number[];
+  wordIds: number[];
+  id: number;
 }

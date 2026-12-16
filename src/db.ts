@@ -1,0 +1,92 @@
+import { Dexie, type EntityTable } from "dexie";
+import type { DBWord, Phrase, Word } from "./types";
+
+export const db = new Dexie("tunic-journal") as Dexie & {
+  phrases: EntityTable<Phrase, "id">;
+  words: EntityTable<Word, "id">;
+};
+
+function wordToDbWord(word: Word): DBWord {
+  if (word.type === "glyph") {
+    return {
+      ...word,
+      defs_def: word.defs.map((def) => def.def),
+      defs_uncertainty: word.defs.map((def) => def.uncertainty),
+      glyphs_hash: word.glyphs.map((glyph) => glyph.hash),
+      context: word.context || undefined,
+    };
+  }
+  return word;
+}
+function dbWordToWord(word: DBWord): Word {
+  if (word.type === "glyph") {
+    const {
+      defs_def: _def,
+      defs_uncertainty: _unc,
+      glyphs_hash: _hashes,
+      ...rest
+    } = word;
+    return rest;
+  }
+  return word;
+}
+
+db.use({
+  stack: "dbcore",
+  create(down) {
+    return {
+      ...down,
+      table(name) {
+        const downTable = down.table(name);
+        if (name === "words") {
+          return {
+            ...downTable,
+            async get(req) {
+              const result: DBWord = await downTable.get(req);
+              return dbWordToWord(result);
+            },
+            async getMany(req) {
+              const result: DBWord[] = await downTable.getMany(req);
+              return result.map(dbWordToWord);
+            },
+            async mutate(req) {
+              if (req.type === "delete" || req.type === "deleteRange")
+                return await downTable.mutate(req);
+              const myRequest = { ...req };
+              if (myRequest.type === "add") {
+                myRequest.values = myRequest.values.map(
+                  (value: Word): DBWord => {
+                    if (value.type === "text") return value;
+                    return wordToDbWord(value);
+                  },
+                );
+              } else {
+                if (myRequest.updates || myRequest.changeSpec) {
+                  console.log(myRequest);
+                  throw "not implemented!";
+                }
+                myRequest.values = myRequest.values.map(
+                  (value: Word): DBWord => {
+                    if (value.type === "text") return value;
+                    return wordToDbWord(value);
+                  },
+                );
+              }
+              return downTable.mutate(myRequest);
+            },
+            async query(req) {
+              const result = await downTable.query(req);
+              const dbWords = result.result as DBWord[];
+              return { ...result, result: dbWords.map(dbWordToWord) };
+            },
+          };
+        }
+        return downTable;
+      },
+    };
+  },
+});
+db.version(1).stores({
+  phrases: `++id,*wordIds,*pages,context`,
+  words: `++id,type,text,color,&hash,*pages,*categories,context,*defs_def,*defs_uncertainty,*glyphs_hash`,
+});

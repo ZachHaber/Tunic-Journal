@@ -1,11 +1,12 @@
 import type { Get, Paths } from "type-fest";
 import type {
+  Candidate,
   DiagLine,
   GlyphData,
   GlyphHalf,
   GlyphHalfData,
   GlyphSide,
-  Word,
+  GlyphWord,
 } from "./types";
 
 export function objectEntries<T extends object>(
@@ -151,14 +152,13 @@ export function setGlyphSideEqual(
     bottom: { ...glyphA.bottom, [sideA]: { ...glyphB.bottom[sideB] } },
     top: { ...glyphA.top, [sideA]: { ...glyphB.top[sideB] } },
   };
-  newGlyph.hash = hashGlyph(newGlyph, undefined, true);
+  newGlyph.hash = hashGlyph(newGlyph, undefined);
   return newGlyph;
 }
 
 export function hashGlyph(
   glyph: GlyphData,
   ignoreSides?: ("left" | "right")[],
-  force?: boolean,
 ): string {
   let hash = "";
   const verts = ["left", "middle", "right"] as const;
@@ -191,18 +191,18 @@ export function hashGlyph(
       }
     }
     if (halfHash) {
-      hash += `${hash ? "/" : ""}${half[0]}:${halfHash}`;
+      hash += `${hash ? "/" : ""}${half[0]}-${halfHash}`;
     }
   }
   return hash;
 }
 
-export function hashWord(word: Word, force?: boolean): string {
+export function hashWord(word: GlyphWord, force?: boolean): string {
   if (!force && word.hash) return word.hash;
   let hash = "";
   for (const glyph of word.glyphs) {
-    const glyphHash = hashGlyph(glyph, undefined, force);
-    hash += `${hash ? "_" : ""}g:${glyphHash}`;
+    const glyphHash = hashGlyph(glyph, undefined);
+    hash += `${hash ? "+" : ""}g=${glyphHash}`;
   }
   return hash;
 }
@@ -322,4 +322,8 @@ export function applyGlyphSideHalf(
   }
   glyph.hash = hashGlyph(glyph);
   return glyph;
+}
+
+export function displayDef(def: Candidate): string {
+  return `${def.def}${"".padEnd(def.uncertainty, "?")}`;
 }

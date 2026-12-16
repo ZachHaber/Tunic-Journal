@@ -1,5 +1,105 @@
-@import "open-props/style";
-@import "open-props/normalize";
+@import "open-props/style" layer(my-base);
+/* @import "open-props/postcss/theme" layer(my-base); */
+/* @import "open-props/postcss/brand" layer(my-base); */
+@layer my-base,
+  vuetify-core,
+  vuetify-components,
+  vuetify-overrides,
+  vuetify-utilities,
+  vuetify-final;
+
+:where(html) {
+  color-scheme: light;
+
+  --link: var(--indigo-7);
+  --link-visited: var(--purple-7);
+
+  --text-1: var(--gray-12);
+  --text-2: var(--gray-7);
+
+  --surface-1: var(--gray-0);
+  --surface-2: var(--gray-2);
+  --surface-3: var(--gray-3);
+  --surface-4: var(--gray-4);
+
+  --scrollthumb-color: var(--gray-7);
+  --shadow-color: 220 3% 15%;
+  --shadow-strength: 1%;
+  --inner-shadow-highlight: inset 0 -0.5px 0 0 #fff, inset 0 0.5px 0 0 #0001;
+
+  /* @media (--HDcolor) {
+    @supports (color: color(display-p3 0 0 0)) {
+      --link: color(display-p3 0.1 0.39 1);
+      --link-visited: color(display-p3 0.6 0.2 1);
+    }
+  } */
+}
+@media (prefers-color-scheme: dark) {
+  :where(html) {
+    color-scheme: dark;
+
+    --link: var(--indigo-3);
+    --link-visited: var(--purple-3);
+
+    --text-1: var(--gray-0);
+    --text-2: var(--gray-4);
+
+    --surface-1: var(--gray-9);
+    --surface-2: var(--gray-8);
+    --surface-3: var(--gray-7);
+    --surface-4: var(--gray-6);
+
+    --scrollthumb-color: var(--gray-6);
+    --shadow-strength: 10%;
+    --shadow-color: 220 40% 2%;
+    --inner-shadow-highlight: inset 0 -0.5px 0 0 #fff1, inset 0 0.5px 0 0 #0007;
+  }
+}
+:where([data-theme="dark"], .v-theme-dark, .dark, .dark-theme) {
+  color-scheme: dark;
+
+  --link: var(--indigo-3);
+  --link-visited: var(--purple-3);
+
+  --text-1: var(--gray-0);
+  --text-2: var(--gray-4);
+
+  --surface-1: var(--gray-9);
+  --surface-2: var(--gray-8);
+  --surface-3: var(--gray-7);
+  --surface-4: var(--gray-6);
+
+  --scrollthumb-color: var(--gray-6);
+  --shadow-strength: 10%;
+  --shadow-color: 220 40% 2%;
+  --inner-shadow-highlight: inset 0 -0.5px 0 0 #fff1, inset 0 0.5px 0 0 #0007;
+}
+:where([data-theme="light"], .v-theme-light, .light, .light-theme) {
+  color-scheme: light;
+
+  --link: var(--indigo-7);
+  --link-visited: var(--purple-7);
+
+  --text-1: var(--gray-12);
+  --text-2: var(--gray-7);
+
+  --surface-1: var(--gray-0);
+  --surface-2: var(--gray-2);
+  --surface-3: var(--gray-3);
+  --surface-4: var(--gray-4);
+
+  --scrollthumb-color: var(--gray-7);
+  --shadow-color: 220 3% 15%;
+  --shadow-strength: 1%;
+  --inner-shadow-highlight: inset 0 -0.5px 0 0 #fff, inset 0 0.5px 0 0 #0001;
+
+  /* @media (--HDcolor) {
+    @supports (color: color(display-p3 0 0 0)) {
+      --link: color(display-p3 0.1 0.39 1);
+      --link-visited: color(display-p3 0.6 0.2 1);
+    }
+  } */
+}
 /* @import "open-props/buttons"; */
 :root {
   --text: #6b6375;
@@ -14,8 +114,8 @@
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+  --heading: system-ui, "Segoe UI", Roboto, sans-serif;
   --mono: ui-monospace, Consolas, monospace;
 
   font: 18px/145% var(--sans);
@@ -282,7 +382,7 @@ code {
 
   &::before,
   &::after {
-    content: '';
+    content: "";
     position: absolute;
     top: -4.5px;
     border: 5px solid transparent;
@@ -298,20 +398,19 @@ code {
   }
 }
 
-
-@property --s-width-mult{
+@property --s-width-mult {
   syntax: "<number>";
   inherits: true;
   initial-value: 1;
 }
 
-@property --s-width{
+@property --s-width {
   syntax: "<number>";
   inherits: true;
   initial-value: 2;
 }
 
-@property --s-width-base{
+@property --s-width-base {
   syntax: "<number>";
   inherits: true;
   initial-value: 3;

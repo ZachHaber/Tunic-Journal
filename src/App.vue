@@ -1,9 +1,5 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import CreateWord from "./components/CreateWord.vue";
-import type { GlyphData } from "./types.ts";
-import { getInitialGlyph } from "./utils.ts";
-const glyph = ref<GlyphData>(getInitialGlyph());
+import CreateWord from "./components/CreatePhrase.vue";
 </script>
 
 <template>

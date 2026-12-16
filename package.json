@@ -11,9 +11,11 @@
   "dependencies": {
     "@fontsource/roboto": "^5.3.1",
     "@vueuse/core": "^15.1.0",
+    "dexie": "^4.4.7",
     "open-props": "^1.7.23",
     "type-fest": "^6.0.3",
     "vue": "^3.5.47",
+    "vue-toastify": "^2.1.0",
     "vuetify": "^4.4.0"
   },
   "devDependencies": {

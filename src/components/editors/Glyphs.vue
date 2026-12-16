@@ -27,31 +27,44 @@ const props = withDefaults(
     // height: 60,
   },
 );
-const sWidth = 4;
-const aspectRatio = 40 / 60;
-const heightSansCenterline = computed(() => props.width / aspectRatio);
+const sWidth = 6;
+// Adjust aspect ratio to make it a little wider and a little more squat
+const aspectRatio = computed(() => (props.readonly ? 1 : 40 / 60));
+const perGlyphVWidth = 100;
+const vHeight = computed(() => perGlyphVWidth / aspectRatio.value);
+const vHMid = computed(() => vHeight.value / 2);
+const vHMin = 0;
+const vHMax = vHeight;
+const heightSansCenterline = computed(() => props.width / aspectRatio.value);
 const model = defineModel<GlyphData[]>({ required: true });
-const cTOffsetFactor = 10 / 60;
-const inViewCTHeight = 150 * cTOffsetFactor * 2;
-const inViewCTStart = 75;
-const inViewCTEnd = 75 + inViewCTHeight;
-const inViewCTMid = (inViewCTStart + inViewCTEnd) / 2;
-const cTOffset = computed(() => heightSansCenterline.value * cTOffsetFactor);
+const cTOffsetFactor = computed(() => (props.readonly ? 15 / 60 : 10 / 60));
+const inViewCTHeight = computed(() => vHeight.value * cTOffsetFactor.value * 2);
+const inViewCTStart = vHMid;
+const inViewCTEnd = computed(() => vHMid.value + inViewCTHeight.value);
+const inViewCTMid = computed(
+  () => (inViewCTStart.value + inViewCTEnd.value) / 2,
+);
+const cTOffset = computed(
+  () => heightSansCenterline.value * cTOffsetFactor.value,
+);
 const centerlineHeight = computed(() =>
   props.centerLine ? cTOffset.value * 2 : 0,
 );
-const circleFactor = 5 / 60;
-const inViewCircleHeight = 150 * circleFactor;
+const circleFactor = 10 / 60;
+const inViewCircleHeight = computed(() => vHeight.value * circleFactor);
 const inViewCircleMid = computed(
   () =>
-    150 +
-    (props.centerLine ? inViewCTHeight : 0) +
-    inViewCircleHeight / 2 -
+    vHeight.value +
+    (props.centerLine ? inViewCTHeight.value : 0) +
+    inViewCircleHeight.value / 2 -
     sWidth / 2,
 );
 const circleHeight = computed(() => heightSansCenterline.value * circleFactor);
 const viewPortHeight = computed(
-  () => 150 + (props.centerLine ? inViewCTHeight : 0) + inViewCircleHeight,
+  () =>
+    vHeight.value +
+    (props.centerLine ? inViewCTHeight.value : 0) +
+    inViewCircleHeight.value,
 );
 const height = computed(
   () =>
@@ -120,10 +133,11 @@ function glyphDataToLines(
   const xStart = glyphIndex * 100;
   const xMin = Math.max(2 * sWidth, xStart);
   const xMax = Math.min(numGlyphs.value * 100 - sWidth, (glyphIndex + 1) * 100);
-  const yTopBase = half === "bottom" ? 75 : 0;
+  const yTopBase = half === "bottom" ? vHMid.value : 0;
   const yTop =
-    yTopBase + (half === "bottom" && props.centerLine ? inViewCTHeight : 0);
-  const yBottomBase = yTop + 75;
+    yTopBase +
+    (half === "bottom" && props.centerLine ? inViewCTHeight.value : 0);
+  const yBottomBase = yTop + vHeight.value / 2;
   const yBottom = yBottomBase;
   const yMid = (yBottom + yTop) / 2;
   const xMid = (xMax + xMin) / 2;
@@ -354,7 +368,7 @@ const circles = computed(() => {
       active: glyphs.value[glyphIndex].circle,
       cx: xMid,
       cy: inViewCircleMid.value,
-      r: inViewCircleHeight / 2,
+      r: inViewCircleHeight.value / 2,
       glyphIndex,
     });
   }
@@ -426,7 +440,7 @@ function toggleLine(half: "top" | "bottom", line: Line) {
       "right",
     );
   }
-  glyphs[glyphIndex].hash = hashGlyph(glyph, undefined, true);
+  glyphs[glyphIndex].hash = hashGlyph(glyph, undefined);
 
   model.value = glyphs;
 }
@@ -448,8 +462,8 @@ const centerLines = computed(() => {
     const xMin = Math.max(2 * sWidth, xStart);
     const xMax = Math.min(numGlyphs.value * 100 - sWidth, (i + 1) * 100);
     const xMid = (xMax + xMin) / 2;
-    const centerYMid = 75 + inViewCTHeight / 2;
-    const centerYTop = 75;
+    const centerYMid = inViewCTMid; // 75 + inViewCTHeight / 2;
+    const centerYTop = inViewCTStart; // 75;
 
     // const yTopBase = 0;
     // const yTop = yTopBase;
@@ -460,8 +474,8 @@ const centerLines = computed(() => {
       lines.push({
         x1: xMin,
         x2: xMin,
-        y1: centerYTop,
-        y2: centerYMid,
+        y1: centerYTop.value,
+        y2: centerYMid.value,
         class: "left",
       });
     }
@@ -469,8 +483,8 @@ const centerLines = computed(() => {
       lines.push({
         x1: xMid,
         x2: xMid,
-        y1: centerYTop,
-        y2: centerYMid,
+        y1: centerYTop.value,
+        y2: centerYMid.value,
       });
     }
     if (
@@ -481,8 +495,8 @@ const centerLines = computed(() => {
       lines.push({
         x1: xMax,
         x2: xMax,
-        y1: centerYTop,
-        y2: centerYMid,
+        y1: centerYTop.value,
+        y2: centerYMid.value,
         class: "right",
       });
     }
@@ -508,7 +522,7 @@ circle {
   stroke-linejoin: miter; */
 }
 .placeholder {
-  --s-width: calc(var(--s-width-base) * 2.5 * var(--s-width-mult));
+  --s-width: calc(var(--s-width-base) * 1.5 * var(--s-width-mult));
   opacity: 0.5;
   stroke: var(--gray-8);
   &:hover {
