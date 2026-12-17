@@ -68,7 +68,7 @@ export type DBWord =
 export type WordType = Word["type"];
 
 export interface Phrase {
-  context: string;
+  context?: string;
   centerline: boolean;
   pages: number[];
   wordIds: number[];

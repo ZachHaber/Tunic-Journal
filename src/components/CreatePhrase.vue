@@ -20,16 +20,17 @@ import {
 import FormWord from "./editors/FormWord.vue";
 import Glyphs from "./editors/Glyphs.vue";
 import ColorSelector from "./editors/ColorSelector.vue";
+import CategorySelect from "./editors/CategorySelect.vue";
+import PageSelect from "./editors/PageSelect.vue";
 
 const centerline = ref(true);
 const wordEditIndex = ref(0);
+const isPhrase = ref(false);
 const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
-const pages = reactive<number[]>([]);
+const pages = ref<number[]>([]);
 const context = ref("");
-const { data: categories, isLoading: categoriesLoading } = useLiveQuery(
-  () => db.words.orderBy("categories").uniqueKeys((value) => value as string[]),
-  [],
-);
+const categories = ref<string[]>([]);
+
 const defInput = ref("");
 const { data: defWords } = useLiveQuery(
   computed(() => {
@@ -93,6 +94,10 @@ function addWord(type: WordType) {
 function reset() {
   wordEditIndex.value = 0;
   words.splice(0, words.length, getInitialWord("glyph"));
+  isPhrase.value = false;
+  pages.value = [];
+  context.value = "";
+  categories.value = [];
 }
 function parseDefinition(input: string): Candidate | undefined {
   const [inputVal, uncertainty] = input.split(/(?<!\?)(?=\?+$)/);
@@ -105,7 +110,6 @@ function parseDefinition(input: string): Candidate | undefined {
 function addDefinition(value: CandidateItems[]) {
   const word = words[wordEditIndex.value];
   if (word.type === "text") return;
-  console.log(value, JSON.parse(JSON.stringify(word.defs)));
   const overrideValue = value.find(
     (value): value is CandidatePlus => !!value.word,
   );
@@ -154,19 +158,6 @@ const defItems = computed((): CandidateItems[] => {
   // if (wordDefs.value.has(def.def)) {
   // }
   return [{ ...def }, ...extant];
-});
-
-const categorySearch = ref("");
-const extantCategories = computed(
-  () => new Set(categories.value.map((cat) => cat.toLowerCase())),
-);
-const categoryItems = computed(() => {
-  if (!categorySearch.value) return categories.value;
-  const lowerSearch = categorySearch.value.toLowerCase();
-  if (extantCategories.value.has(lowerSearch)) {
-    return categories.value;
-  }
-  return categories.value.concat(categorySearch.value);
 });
 
 async function deleteWord() {
@@ -229,14 +220,20 @@ async function submit() {
   );
   let nextFakeId = getNextId();
   const mappedWords = Array.from(wordByHash.values()).map((word): GlyphWord => {
-    const context = word.context?.trim();
     const extant = extantWordsByHash.get(word.hash);
     if (!extant) {
+      const wordOverrides: Partial<GlyphWord> = {};
+      if (isPhrase.value) {
+        wordOverrides.context = undefined;
+        wordOverrides.pages = [];
+      } else {
+        wordOverrides.context = word.context?.trim() || undefined;
+      }
       if (word.id >= 0) {
         // Turns out this is a new word after all!
-        return { ...word, context, id: nextFakeId-- };
+        return { ...word, ...wordOverrides, id: nextFakeId-- };
       }
-      return { ...word, context };
+      return { ...word, ...wordOverrides };
     }
     const id = extant.id;
     if (id === word.id) {
@@ -335,9 +332,9 @@ async function submit() {
       });
       await db.phrases.add({
         wordIds,
-        pages: toRaw(pages),
+        pages: toRaw(pages.value),
         centerline: centerline.value,
-        context: context.value,
+        context: context.value.trim() || undefined,
         categories: [],
       });
     });
@@ -357,6 +354,9 @@ async function submit() {
   flex-direction: column;
   &.active {
     outline: 1px solid var(--text-1);
+  }
+  .textarea {
+    grid-column: span 2;
   }
 }
 .glyphs {
@@ -383,49 +383,73 @@ async function submit() {
     flex-grow: 1;
   } */
 }
+.textarea :deep(textarea) {
+  field-sizing: content;
+  resize: none;
+}
 </style>
 <template>
   <VCard>
     <VCardTitle class="title">
-      Create {{ words.length > 1 ? "Phrase" : "Word" }}
+      Create {{ isPhrase ? "Phrase" : "Word" }}
       <VSpacer />
       <VBtn @click="reset()">Reset</VBtn>
       <VSpacer />
     </VCardTitle>
     <VCardText>
-      <VCheckbox label="Show Centerline" v-model="centerline"></VCheckbox>
+      <VCheckbox
+        label="Show Centerline"
+        v-model="centerline"
+        hideDetails
+      ></VCheckbox>
+      <div v-if="isPhrase">
+        <VTextarea
+          label="Phrase Context"
+          class="textarea"
+          v-model="context"
+        ></VTextarea>
+        <CategorySelect
+          label="Phrase Categories"
+          table="phrases"
+          v-model="categories"
+        />
+        <PageSelect v-model="pages" />
+      </div>
       <VCardActions>
-        <VBtn @click="addWord('glyph')" variant="tonal"
-          ><VIcon>mdi-plus</VIcon> Glyph</VBtn
-        >
-        <VBtn @click="addWord('text')" variant="tonal"
-          ><VIcon>mdi-plus</VIcon> Text</VBtn
-        >
-        <VBtn
-          density="compact"
-          icon
-          title="Move Word Left"
-          @click="move('left')"
-          :disabled="wordEditIndex === 0"
-          ><VIcon>mdi-arrow-left</VIcon></VBtn
-        >
-        <VBtn density="compact" icon title="Delete Word" @click="deleteWord"
-          ><VIcon>mdi-delete</VIcon></VBtn
-        >
-        <VBtn
-          density="compact"
-          icon
-          title="Move Word Right"
-          @click="move('right')"
-          :disabled="wordEditIndex === words.length - 1"
-          ><VIcon>mdi-arrow-right</VIcon></VBtn
-        >
+        <VBtn v-if="!isPhrase" @click="isPhrase = true">Convert to Phrase</VBtn>
+        <template v-else>
+          <VBtn @click="addWord('glyph')" variant="tonal"
+            ><VIcon>mdi-plus</VIcon> Glyph</VBtn
+          >
+          <VBtn @click="addWord('text')" variant="tonal"
+            ><VIcon>mdi-plus</VIcon> Text</VBtn
+          >
+          <VBtn
+            density="compact"
+            icon
+            title="Move Word Left"
+            @click="move('left')"
+            :disabled="wordEditIndex === 0"
+            ><VIcon>mdi-arrow-left</VIcon></VBtn
+          >
+          <VBtn density="compact" icon title="Delete Word" @click="deleteWord"
+            ><VIcon>mdi-delete</VIcon></VBtn
+          >
+          <VBtn
+            density="compact"
+            icon
+            title="Move Word Right"
+            @click="move('right')"
+            :disabled="wordEditIndex === words.length - 1"
+            ><VIcon>mdi-arrow-right</VIcon></VBtn
+          >
+        </template>
       </VCardActions>
       <div class="word">
         <template v-if="word.type === 'glyph'">
           <div class="actions">
             <VAutocomplete
-              label="Definition"
+              label="Translations"
               hideDetails
               name="definition"
               v-model:search="defInput"
@@ -460,45 +484,19 @@ async function submit() {
                 </VListItem>
               </template>
             </VAutocomplete>
-
-            <VAutocomplete
-              label="Categories"
-              :items="categoryItems"
-              multiple
-              v-model:search="categorySearch"
-              :loading="categoriesLoading"
-              autoSelectFirst
-              clearOnSelect
-              variant="filled"
+            <CategorySelect
+              :label="isPhrase ? 'Word Categories' : undefined"
               v-model="word.categories"
-              hideDetails
-              chips
-              closableChips
-              density="compact"
-              autocomplete="off"
-            >
-              <template #item="{ props, item }">
-                <VListItem
-                  v-bind="props"
-                  :prependIcon="
-                    extantCategories.has(item.toLowerCase())
-                      ? undefined
-                      : 'mdi-plus'
-                  "
-                ></VListItem>
-              </template>
-              <template #chip="{ props, item }">
-                <VChip
-                  v-bind="props"
-                  :prependIcon="
-                    extantCategories.has(item.toLowerCase())
-                      ? undefined
-                      : 'mdi-plus'
-                  "
-                ></VChip>
-              </template>
-            </VAutocomplete>
+              table="words"
+            />
             <ColorSelector v-model="word.color" />
+            <PageSelect v-if="!isPhrase" v-model="word.pages" />
+            <VTextarea
+              v-if="!isPhrase"
+              label="Context"
+              class="textarea"
+              v-model="word.context"
+            ></VTextarea>
           </div>
           <FormWord
             v-model="word.glyphs"
@@ -560,7 +558,7 @@ async function submit() {
         variant="elevated"
         :disabled="!words.length"
         @click="submit"
-        >Submit {{ words.length <= 1 ? "Word" : "Phrase" }}</VBtn
+        >Save {{ isPhrase ? "Phrase" : "Word" }}</VBtn
       >
     </VCardActions>
   </VCard>

@@ -152,6 +152,13 @@ export function useObservable<T, TDefault extends T | undefined = undefined>(
 //   querier: MaybeRef<() => Promise<T> | T>,
 //   defaultResult: TDefault,
 // ): T | TDefault;
+/**
+ * If you are using any non-static values, you will need to wrap your query with computed
+ * and make sure you access all the values you are relying on within the computed before the callback return
+ * @param querier
+ * @param defaultResult
+ * @returns
+ */
 export function useLiveQuery<T, TDefault extends T | undefined>(
   querier: MaybeRef<() => Promise<T> | T>,
   defaultResult?: TDefault,
