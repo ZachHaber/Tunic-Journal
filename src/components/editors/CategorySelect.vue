@@ -10,14 +10,12 @@ const props = withDefaults(
   { label: "Categories" },
 );
 const value = defineModel<string[]>({ required: true });
-const { data: categories, isLoading: categoriesLoading } = useLiveQuery(
-  computed(() => {
-    const table = props.table;
-    return () =>
-      db[table].orderBy("categories").uniqueKeys((value) => value as string[]);
-  }),
-  [],
-);
+const { data: categories, isLoading: categoriesLoading } = useLiveQuery({
+  args: () => props.table,
+  query: (table) =>
+    db[table].orderBy("categories").uniqueKeys((value) => value as string[]),
+  defaultValue: [],
+});
 const categorySearch = ref("");
 const extantCategories = computed(
   () => new Set(categories.value.map((cat) => cat.toLowerCase())),

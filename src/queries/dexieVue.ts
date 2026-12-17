@@ -4,9 +4,7 @@ import {
   ref,
   shallowRef,
   toValue,
-  unref,
   watch,
-  type MaybeRef,
   type MaybeRefOrGetter,
   type Ref,
   type ShallowRef,
@@ -153,18 +151,30 @@ export function useObservable<T, TDefault extends T | undefined = undefined>(
 //   defaultResult: TDefault,
 // ): T | TDefault;
 /**
- * If you are using any non-static values, you will need to wrap your query with computed
- * and make sure you access all the values you are relying on within the computed before the callback return
+ * If you are using any non-static values, you will need to put those in the `args` property rather than directly
+ * in the query function
  * @param querier
  * @param defaultResult
  * @returns
  */
-export function useLiveQuery<T, TDefault extends T | undefined>(
-  querier: MaybeRef<() => Promise<T> | T>,
-  defaultResult?: TDefault,
-): LiveQueryResult<T, TDefault> {
+export function useLiveQuery<
+  T,
+  TDefault extends T | undefined = undefined,
+  V = never,
+>({
+  defaultValue,
+  args,
+  query: querier,
+}: {
+  query: (args: NoInfer<V>) => Promise<T> | T;
+  defaultValue?: TDefault;
+  args?: MaybeRefOrGetter<V>;
+}): LiveQueryResult<T, TDefault> {
   return useObservable(
-    () => Dexie.liveQuery(unref(querier)),
-    defaultResult as TDefault,
+    computed(() => {
+      const vars = toValue(args);
+      return Dexie.liveQuery(() => querier(vars as V));
+    }),
+    defaultValue as TDefault,
   );
 }

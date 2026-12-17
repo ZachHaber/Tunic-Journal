@@ -32,20 +32,17 @@ const context = ref("");
 const categories = ref<string[]>([]);
 
 const defInput = ref("");
-const { data: defWords } = useLiveQuery(
-  computed(() => {
-    const search = defInput.value;
-    return () =>
-      db.words
-        .where("defs_def")
-        // .equalsIgnoreCase("Two")
-        .startsWithIgnoreCase(search)
-        .distinct()
-        .limit(10)
-        .toArray((r) => r as GlyphWord[]);
-  }),
-  [],
-);
+const { data: defWords } = useLiveQuery({
+  query: (search) =>
+    db.words
+      .where("defs_def")
+      .startsWithIgnoreCase(search)
+      .distinct()
+      .limit(10)
+      .toArray((r) => r as GlyphWord[]),
+  args: defInput,
+  defaultValue: [],
+});
 
 function getNextId(): number {
   return words.reduce((id, word) => Math.min(id, word.id), 0) - 1;
