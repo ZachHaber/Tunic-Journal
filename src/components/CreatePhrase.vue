@@ -329,6 +329,7 @@ async function submit() {
       });
       await db.phrases.add({
         wordIds,
+        wordHashes: Array.from(wordByHash.keys()),
         pages: toRaw(pages.value),
         centerline: centerline.value,
         context: context.value.trim() || undefined,

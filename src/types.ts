@@ -72,6 +72,11 @@ export interface Phrase {
   centerline: boolean;
   pages: number[];
   wordIds: number[];
+  /**
+   * Deduplicated hashes of the words in the phrase
+   * Not necessarily in the correct order!
+   */
+  wordHashes: string[];
   id: number;
   /**
    * Separate set of categories from the words
