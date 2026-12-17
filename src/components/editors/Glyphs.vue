@@ -500,11 +500,7 @@ const centerLines = computed(() => {
         y2: centerYMid.value,
       });
     }
-    if (
-      ((i === 0 || i !== glyphs.length - 1) &&
-        top.right.bottom) /*|| top.x.br*/ ||
-      glyphs.at(i + 1)?.top.x.bl
-    ) {
+    if (top.right.bottom /*|| top.x.br*/ || glyphs.at(i + 1)?.top.x.bl) {
       lines.push({
         x1: xMax,
         x2: xMax,

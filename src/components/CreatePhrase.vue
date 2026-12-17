@@ -178,8 +178,12 @@ async function deleteWord() {
     });
     if (!result) return;
   }
-  words.splice(wordEditIndex.value, 1);
-  wordEditIndex.value = Math.min(wordEditIndex.value, words.length - 1);
+  if (words.length === 1) {
+    words[0] = getInitialWord("glyph");
+  } else {
+    words.splice(wordEditIndex.value, 1);
+    wordEditIndex.value = Math.min(wordEditIndex.value, words.length - 1);
+  }
 }
 function move(dir: "left" | "right") {
   const newIndex = Math.max(

@@ -158,15 +158,12 @@ export function setGlyphSideEqual(
   return newGlyph;
 }
 
-export function hashGlyph(
-  glyph: GlyphData,
-  ignoreSides?: ("left" | "right")[],
-): string {
+const verts = ["left", "middle", "right"] as const;
+const diags = ["x", "tri"] as const;
+const halves = ["top", "bottom"] as const;
+const diagPieces = ["bl", "br", "tl", "tr"] satisfies (keyof DiagLine)[];
+export function hashGlyph(glyph: GlyphData, ignoreSides?: GlyphSide[]): string {
   let hash = "";
-  const verts = ["left", "middle", "right"] as const;
-  const diags = ["x", "tri"] as const;
-  const halves = ["top", "bottom"] as const;
-  const diagPieces = ["bl", "br", "tl", "tr"] satisfies (keyof DiagLine)[];
   for (const half of halves) {
     let halfHash = "";
     for (const diag of diags) {
@@ -182,7 +179,7 @@ export function hashGlyph(
     }
     for (const vert of verts) {
       let vertHash = "";
-      if (ignoreSides?.includes(vert as "left" | "right")) continue;
+      if (ignoreSides?.includes(vert as GlyphSide)) continue;
       for (const key of halves) {
         if (glyph[half][vert][key]) {
           vertHash += key[0];
@@ -192,11 +189,76 @@ export function hashGlyph(
         halfHash += `${halfHash ? "|" : ""}${vert[0]}:${vertHash}`;
       }
     }
+    if (half === "bottom" && glyph.circle) {
+      halfHash += `${halfHash ? "|" : ""}c:c`;
+    }
     if (halfHash) {
       hash += `${hash ? "/" : ""}${half[0]}-${halfHash}`;
     }
   }
   return hash;
+}
+type FirstCharacter<T extends string> = T extends `${infer F}${string}`
+  ? F
+  : string;
+export function invertGlyphHash(glyphHash: string): GlyphData {
+  const glyph = getInitialGlyph();
+  if (!glyphHash) return glyph;
+  const glyphHalves = glyphHash.split("/");
+  const halvesMap = { top: "t", bottom: "b" } satisfies Record<
+    GlyphHalf,
+    string
+  >;
+  const vertsMap = Object.fromEntries(
+    verts.map((vert) => [vert[0], vert]),
+  ) as Record<FirstCharacter<(typeof verts)[number]>, (typeof verts)[number]>;
+  const sections = {
+    l: halves,
+    m: halves,
+    r: halves,
+    x: diagPieces,
+    tri: diagPieces,
+    c: ["c"] as const,
+  };
+  for (const glyphHalf of glyphHalves) {
+    const half: GlyphHalf = glyphHalf[0] === "t" ? "top" : "bottom";
+    const glyphSections = glyphHalf
+      .slice(2)
+      .split("|")
+      .map((hash) => hash.split(":") as [keyof typeof sections, string]);
+    for (const [key, section] of glyphSections) {
+      if (key === "c") {
+        glyph.circle = true;
+        continue;
+      }
+      let index = 0;
+      if (key === "tri" || key === "x") {
+        for (const property of sections[key]) {
+          if (section.slice(index, index + property.length) === property) {
+            index += property.length;
+            glyph[half][key][property] = true;
+          }
+        }
+      } else {
+        const vertProperty = vertsMap[key];
+        for (const property of sections[key]) {
+          const sectionProperty = halvesMap[property];
+          if (
+            section.slice(index, index + sectionProperty.length) ===
+            sectionProperty
+          ) {
+            index += sectionProperty.length;
+            glyph[half][vertProperty][property] = true;
+          }
+        }
+      }
+    }
+  }
+  return glyph;
+}
+export function invertWordHash(wordHash: string): GlyphData[] {
+  const glyphHashes = wordHash.split("+").map((hash) => hash.slice(2));
+  return glyphHashes.map(invertGlyphHash);
 }
 
 export function hashWord(word: GlyphWord, force?: boolean): string {
