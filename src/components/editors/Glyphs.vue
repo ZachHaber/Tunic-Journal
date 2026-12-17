@@ -15,6 +15,10 @@ const props = withDefaults(
     hidePlaceholders?: boolean;
     width?: number;
     height?: number;
+    /**
+     * The color that the glyph should render
+     */
+    color?: string;
   }>(),
   {
     /**
@@ -25,6 +29,7 @@ const props = withDefaults(
     //  * The total height of the entire glyph
     //  */
     // height: 60,
+    color: "var(--text-1)",
   },
 );
 const sWidth = 6;
@@ -446,7 +451,15 @@ function toggleLine(half: "top" | "bottom", line: Line) {
 }
 function toggleCircle(glyphIndex: number) {
   if (props.readonly) return;
-  const glyph = model.value[glyphIndex];
+  const glyphs = model.value.slice();
+  if (glyphIndex === model.value.length) {
+    if (newGlyphBase.value) {
+      glyphs.push(newGlyphBase.value);
+    } else {
+      return;
+    }
+  }
+  const glyph = glyphs[glyphIndex];
   model.value[glyphIndex] = {
     ...glyph,
     circle: !glyph.circle,
@@ -516,7 +529,7 @@ circle {
 .stroke {
   --s-width: calc(var(--s-width-base) * var(--s-width-mult));
   pointer-events: none;
-  stroke: var(--text-h);
+  stroke: currentColor;
   stroke-linecap: round;
   /* stroke-miterlimit: 20;
   stroke-linejoin: miter; */
@@ -524,20 +537,20 @@ circle {
 .placeholder {
   --s-width: calc(var(--s-width-base) * 1.5 * var(--s-width-mult));
   opacity: 0.5;
-  stroke: var(--gray-8);
+  stroke: var(--placeholder);
   &:hover {
-    stroke: var(--gray-5);
+    stroke: var(--placeholder-hover);
     z-index: 5;
   }
   &:is(.active, .hide) {
     stroke: transparent;
     &:hover {
-      stroke: var(--gray-5);
+      stroke: var(--placeholder-hover);
     }
   }
 }
 svg {
-  color: var(--text-h);
+  color: var(--text-1);
   --c-t-off: 5;
   --s-width-mult: 1;
   --s-width: calc(var(--s-width-base) * var(--s-width-mult));
@@ -546,108 +559,105 @@ svg {
 }
 </style>
 <template>
-  <div class="glyph">
-    <svg
-      :viewBox="`0 0 ${viewPortWidth} ${viewPortHeight}`"
-      :style="{ width: actualWidth, height, '--s-width-base': sWidth }"
-    >
-      <g class="top">
-        <template
-          v-for="line of topLines"
-          :key="`${line.property}${line.subProp}`"
-        >
-          <line
-            v-if="!readonly"
-            class="placeholder"
-            :class="[
-              line.class,
-              { active: line.active, hide: props.hidePlaceholders },
-            ]"
-            :x1="line.px1 ?? line.x1"
-            :x2="line.px2 ?? line.x2"
-            :y1="line.y1"
-            :y2="line.y2"
-            stroke="var(--place-color)"
-            @click="toggleLine('top', line)"
-          ></line>
-          <line
-            class="stroke"
-            :class="line.class"
-            v-if="line.active"
-            :x1="line.x1"
-            :x2="line.x2"
-            :y1="line.y1"
-            :y2="line.y2"
-            cs
-            stroke="currentColor"
-          ></line>
-        </template>
-      </g>
-      <g class="bottom">
-        <template
-          v-for="line of bottomLines"
-          :key="`${line.property}${line.subProp}`"
-        >
-          <line
-            v-if="!readonly"
-            class="placeholder"
-            :class="[
-              line.class,
-              { active: line.active, hide: props.hidePlaceholders },
-            ]"
-            :x1="line.px1 ?? line.x1"
-            :x2="line.px2 ?? line.x2"
-            :y1="line.y1"
-            :y2="line.y2"
-            @click="toggleLine('bottom', line)"
-          ></line>
-          <line
-            class="stroke"
-            :class="line.class"
-            v-if="line.active"
-            :x1="line.x1"
-            :x2="line.x2"
-            :y1="line.y1"
-            :y2="line.y2"
-          ></line>
-        </template>
-      </g>
-      <g v-if="centerLine">
+  <svg
+    class="glyph"
+    :viewBox="`0 0 ${viewPortWidth} ${viewPortHeight}`"
+    :style="{ width: actualWidth, height, '--s-width-base': sWidth, color }"
+  >
+    <g class="top">
+      <template
+        v-for="line of topLines"
+        :key="`${line.property}${line.subProp}`"
+      >
         <line
-          class="stroke"
-          v-for="line of centerLines"
-          :key="line.x1"
-          v-bind="line"
+          v-if="!readonly"
+          class="placeholder"
+          :class="[
+            line.class,
+            { active: line.active, hide: props.hidePlaceholders },
+          ]"
+          :x1="line.px1 ?? line.x1"
+          :x2="line.px2 ?? line.x2"
+          :y1="line.y1"
+          :y2="line.y2"
+          @click="toggleLine('top', line)"
         ></line>
         <line
-          v-if="centerLine"
           class="stroke"
-          x1="0"
-          :y1="inViewCTMid"
-          x2="100%"
-          :y2="inViewCTMid"
+          :class="line.class"
+          v-if="line.active"
+          :x1="line.x1"
+          :x2="line.x2"
+          :y1="line.y1"
+          :y2="line.y2"
+          cs
         ></line>
-      </g>
-      <g>
-        <template v-for="circle of circles" :key="circle.glyphIndex">
-          <circle
-            v-if="!readonly"
-            class="placeholder"
-            :class="{ active: circle.active, hide: props.hidePlaceholders }"
-            :cx="circle.cx"
-            :cy="circle.cy"
-            :r="circle.r"
-            @click="toggleCircle(circle.glyphIndex)"
-          ></circle>
-          <circle
-            v-if="circle.active"
-            class="stroke"
-            :cx="circle.cx"
-            :cy="circle.cy"
-            :r="circle.r"
-          ></circle>
-        </template>
-      </g>
-    </svg>
-  </div>
+      </template>
+    </g>
+    <g class="bottom">
+      <template
+        v-for="line of bottomLines"
+        :key="`${line.property}${line.subProp}`"
+      >
+        <line
+          v-if="!readonly"
+          class="placeholder"
+          :class="[
+            line.class,
+            { active: line.active, hide: props.hidePlaceholders },
+          ]"
+          :x1="line.px1 ?? line.x1"
+          :x2="line.px2 ?? line.x2"
+          :y1="line.y1"
+          :y2="line.y2"
+          @click="toggleLine('bottom', line)"
+        ></line>
+        <line
+          class="stroke"
+          :class="line.class"
+          v-if="line.active"
+          :x1="line.x1"
+          :x2="line.x2"
+          :y1="line.y1"
+          :y2="line.y2"
+        ></line>
+      </template>
+    </g>
+    <g v-if="centerLine">
+      <line
+        class="stroke"
+        v-for="line of centerLines"
+        :key="line.x1"
+        v-bind="line"
+      ></line>
+      <line
+        v-if="centerLine"
+        class="stroke"
+        x1="0"
+        :y1="inViewCTMid"
+        x2="100%"
+        :y2="inViewCTMid"
+      ></line>
+    </g>
+    <g>
+      <template v-for="circle of circles" :key="circle.glyphIndex">
+        <circle
+          v-if="!readonly"
+          class="placeholder"
+          :class="{ active: circle.active, hide: props.hidePlaceholders }"
+          :cx="circle.cx"
+          :cy="circle.cy"
+          :r="circle.r"
+          @click="toggleCircle(circle.glyphIndex)"
+        ></circle>
+        <circle
+          v-if="circle.active"
+          class="stroke"
+          :cx="circle.cx"
+          :cy="circle.cy"
+          :r="circle.r"
+        ></circle>
+      </template>
+    </g>
+  </svg>
 </template>

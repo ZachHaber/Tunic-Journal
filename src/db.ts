@@ -87,6 +87,6 @@ db.use({
   },
 });
 db.version(1).stores({
-  phrases: `++id,*wordIds,*pages,context`,
+  phrases: `++id,*wordIds,*pages,context,*categories`,
   words: `++id,type,text,color,&hash,*pages,*categories,context,*defs_def,*defs_uncertainty,*glyphs_hash`,
 });

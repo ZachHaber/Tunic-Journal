@@ -8,6 +8,8 @@ import type {
   GlyphSide,
   GlyphWord,
 } from "./types";
+import type { RouteLocationRaw } from "vue-router";
+import { capitalize } from "lodash-es";
 
 export function objectEntries<T extends object>(
   obj: T,
@@ -327,3 +329,36 @@ export function applyGlyphSideHalf(
 export function displayDef(def: Candidate): string {
   return `${def.def}${"".padEnd(def.uncertainty, "?")}`;
 }
+
+export function toRouteLocation(to: RouteLocationRaw) {
+  return to;
+}
+
+export const Color = {
+  gray: "var(--gray)",
+  stone: "var(--stone)",
+  sand: "var(--sand)",
+  red: "var(--red)",
+  orange: "var(--orange)",
+  yellow: "var(--yellow)",
+  choco: "var(--choco)",
+  brown: "var(--brown)",
+  camo: "var(--camo)",
+  jungle: "var(--jungle)",
+  lime: "var(--lime)",
+  green: "var(--green)",
+  teal: "var(--teal)",
+  cyan: "var(--cyan)",
+  blue: "var(--blue)",
+  indigo: "var(--indigo)",
+  violet: "var(--violet)",
+  purple: "var(--purple)",
+  pink: "var(--pink)",
+} as const;
+
+export type Color = keyof typeof Color;
+
+export const colorOptions = objectKeys(Color).map((value) => ({
+  title: capitalize(value),
+  value,
+}));

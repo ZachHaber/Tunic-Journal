@@ -1,3 +1,5 @@
+import type { Color } from "./utils";
+
 export interface VertLine {
   top: boolean;
   bottom: boolean;
@@ -45,7 +47,7 @@ export interface GlyphWord {
   pages: number[];
   categories: string[];
   type: "glyph";
-  color?: string;
+  color?: Color;
   id: number;
 }
 export interface TextWord {
@@ -71,4 +73,8 @@ export interface Phrase {
   pages: number[];
   wordIds: number[];
   id: number;
+  /**
+   * Separate set of categories from the words
+   */
+  categories: string[];
 }

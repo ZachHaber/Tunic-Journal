@@ -1,4 +1,4 @@
-<script setup lang="tsx">
+<script setup lang="ts">
 import { computed, reactive, ref, toRaw } from "vue";
 import { deepToRaw } from "vuetify/lib/util/helpers.mjs";
 import { db } from "../db.ts";
@@ -11,6 +11,7 @@ import {
   type WordType,
 } from "../types.ts";
 import {
+  Color,
   displayDef,
   getInitialGlyph,
   glyphIsEmpty,
@@ -18,10 +19,9 @@ import {
 } from "../utils.ts";
 import FormWord from "./editors/FormWord.vue";
 import Glyphs from "./editors/Glyphs.vue";
+import ColorSelector from "./editors/ColorSelector.vue";
 
-const open = ref(false);
 const centerline = ref(true);
-const hidePlaceholders = ref(false);
 const wordEditIndex = ref(0);
 const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
 const pages = reactive<number[]>([]);
@@ -95,7 +95,7 @@ function reset() {
   words.splice(0, words.length, getInitialWord("glyph"));
 }
 function parseDefinition(input: string): Candidate | undefined {
-  const [inputVal, uncertainty] = input.split(/(?=\?+$)/);
+  const [inputVal, uncertainty] = input.split(/(?<!\?)(?=\?+$)/);
   if (!inputVal.length) return;
   return {
     def: inputVal,
@@ -232,7 +232,7 @@ async function submit() {
         // Turns out this is a new word after all!
         return { ...word, context, id: nextFakeId-- };
       }
-      return word;
+      return { ...word, context };
     }
     const id = extant.id;
     if (id === word.id) {
@@ -334,6 +334,7 @@ async function submit() {
         pages: toRaw(pages),
         centerline: centerline.value,
         context: context.value,
+        categories: [],
       });
     });
   } catch (error) {
@@ -350,6 +351,9 @@ async function submit() {
 .word {
   display: flex;
   flex-direction: column;
+  &.active {
+    outline: 1px solid var(--text-1);
+  }
 }
 .glyphs {
   display: flex;
@@ -360,11 +364,8 @@ async function submit() {
   gap: var(--size-3);
   :is(.glyphs, .text) {
     cursor: pointer;
-    &:where(.active) {
-      background-color: var(--surface-2);
-    }
     &:hover {
-      background-color: var(--surface-3);
+      background-color: var(--surface-2);
     }
   }
 }
@@ -380,188 +381,183 @@ async function submit() {
 }
 </style>
 <template>
-  <VBtn @click="open = true">Create <VIcon>mdi-plus</VIcon></VBtn>
-  <VDialog v-model="open">
-    <VCard>
-      <VCardTitle class="title">
-        Create {{ words.length > 1 ? "Phrase" : "Word" }}
-        <VSpacer />
-        <VBtn @click="reset()">Reset</VBtn>
-        <VSpacer />
-        <VBtn variant="text" icon density="comfortable" @click="open = false"
-          ><VIcon>mdi-close</VIcon></VBtn
-        >
-      </VCardTitle>
-      <VCardText>
-        <VCheckbox label="Show Centerline" v-model="centerline"></VCheckbox>
-        <VCheckbox
-          label="Show as Completed"
-          v-model="hidePlaceholders"
-        ></VCheckbox>
-        <VCardActions>
-          <VBtn @click="addWord('glyph')" variant="tonal">Add Glyph</VBtn>
-          <VBtn @click="addWord('text')" variant="tonal">Add Text Node</VBtn>
-          <VBtn
-            density="compact"
-            icon
-            title="Move Word Left"
-            @click="move('left')"
-            :disabled="wordEditIndex === 0"
-            ><VIcon>mdi-arrow-left</VIcon></VBtn
-          >
-          <VBtn density="compact" icon title="Delete Word" @click="deleteWord"
-            ><VIcon>mdi-delete</VIcon></VBtn
-          >
-          <VBtn
-            density="compact"
-            icon
-            title="Move Word Right"
-            @click="move('right')"
-            :disabled="wordEditIndex === words.length - 1"
-            ><VIcon>mdi-arrow-right</VIcon></VBtn
-          >
-        </VCardActions>
-        <div class="word">
-          <template v-if="word.type === 'glyph'">
-            <div class="actions">
-              <VAutocomplete
-                label="Definition"
-                hideDetails
-                name="definition"
-                v-model:search="defInput"
-                v-model:modelValue="word.defs"
-                @update:modelValue="addDefinition"
-                multiple
-                chips
-                closableChips
-                :items="defItems"
-                :itemValue="(def) => `${def.def.toLowerCase()}|${def.word?.id}`"
-                itemTitle="def"
-                returnObject
-                density="compact"
-                autocomplete="off"
-                clearOnSelect
-              >
-                <template #chip="{ props, item }">
-                  <VChip v-bind="props" :text="displayDef(item)"></VChip>
-                </template>
-                <template #item="{ props, item }">
-                  <VListItem v-bind="props" :title="displayDef(item)">
-                    <template #append v-if="item.word">
-                      <Glyphs
-                        :width="20"
-                        centerLine
-                        readonly
-                        :modelValue="item.word.glyphs"
-                      />
-                    </template>
-                  </VListItem>
-                </template>
-              </VAutocomplete>
-              <div>
-                <VAutocomplete
-                  label="Categories"
-                  :items="categoryItems"
-                  multiple
-                  v-model:search="categorySearch"
-                  :loading="categoriesLoading"
-                  autoSelectFirst
-                  clearOnSelect
-                  variant="filled"
-                  v-model="word.categories"
-                  hideDetails
-                  chips
-                  closableChips
-                  density="compact"
-                  autocomplete="off"
-                >
-                  <template #item="{ props, item }">
-                    <VListItem
-                      v-bind="props"
-                      :prependIcon="
-                        extantCategories.has(item.toLowerCase())
-                          ? undefined
-                          : 'mdi-plus'
-                      "
-                    ></VListItem>
-                  </template>
-                  <template #chip="{ props, item }">
-                    <VChip
-                      v-bind="props"
-                      :prependIcon="
-                        extantCategories.has(item.toLowerCase())
-                          ? undefined
-                          : 'mdi-plus'
-                      "
-                    ></VChip>
-                  </template>
-                </VAutocomplete>
-              </div>
-            </div>
-            <FormWord
-              v-model="word.glyphs"
-              @update:modelValue="onWordUpdate"
-              :centerline="centerline"
-              :hidePlaceholders="hidePlaceholders"
-            /> </template
-          ><template v-else-if="word.type === 'text'">
-            <VTextField
-              label="Text"
-              hideDetails
-              name="text"
-              v-model="word.text"
-            ></VTextField>
-          </template>
-        </div>
-        <br />
-        <div class="phrase">
-          <template v-for="(word, wordIndex) of words" :key="wordIndex">
-            <VCard class="word">
-              <VCardText v-if="word.type === 'glyph'">
-                <div>
-                  {{
-                    word.defs
-                      .map(
-                        (def) =>
-                          `${def.def}${"".padStart(def.uncertainty, "?")}`,
-                      )
-                      .join("/")
-                  }}
-                </div>
-                <div
-                  class="glyphs"
-                  :class="{ active: wordIndex === wordEditIndex }"
-                  @click="wordEditIndex = wordIndex"
-                >
-                  <Glyphs
-                    :modelValue="
-                      word.glyphs.length ? word.glyphs : [getInitialGlyph()]
-                    "
-                    :centerLine="centerline"
-                    readonly
-                  />
-                </div>
-              </VCardText>
-              <VCardText
-                class="text"
-                :class="{ active: wordIndex === wordEditIndex }"
-                v-else
-                @click="wordEditIndex = wordIndex"
-                >{{ word.text }}</VCardText
-              >
-            </VCard>
-          </template>
-        </div>
-      </VCardText>
+  <VCard>
+    <VCardTitle class="title">
+      Create {{ words.length > 1 ? "Phrase" : "Word" }}
+      <VSpacer />
+      <VBtn @click="reset()">Reset</VBtn>
+      <VSpacer />
+    </VCardTitle>
+    <VCardText>
+      <VCheckbox label="Show Centerline" v-model="centerline"></VCheckbox>
       <VCardActions>
+        <VBtn @click="addWord('glyph')" variant="tonal"
+          ><VIcon>mdi-plus</VIcon> Glyph</VBtn
+        >
+        <VBtn @click="addWord('text')" variant="tonal"
+          ><VIcon>mdi-plus</VIcon> Text</VBtn
+        >
         <VBtn
-          color="primary"
-          variant="elevated"
-          :disabled="!words.length"
-          @click="submit"
-          >Submit {{ words.length <= 1 ? "Word" : "Phrase" }}</VBtn
+          density="compact"
+          icon
+          title="Move Word Left"
+          @click="move('left')"
+          :disabled="wordEditIndex === 0"
+          ><VIcon>mdi-arrow-left</VIcon></VBtn
+        >
+        <VBtn density="compact" icon title="Delete Word" @click="deleteWord"
+          ><VIcon>mdi-delete</VIcon></VBtn
+        >
+        <VBtn
+          density="compact"
+          icon
+          title="Move Word Right"
+          @click="move('right')"
+          :disabled="wordEditIndex === words.length - 1"
+          ><VIcon>mdi-arrow-right</VIcon></VBtn
         >
       </VCardActions>
-    </VCard>
-  </VDialog>
+      <div class="word">
+        <template v-if="word.type === 'glyph'">
+          <div class="actions">
+            <VAutocomplete
+              label="Definition"
+              hideDetails
+              name="definition"
+              v-model:search="defInput"
+              v-model:modelValue="word.defs"
+              @update:modelValue="addDefinition"
+              multiple
+              chips
+              closableChips
+              :items="defItems"
+              :itemValue="(def) => `${def.def.toLowerCase()}|${def.word?.id}`"
+              itemTitle="def"
+              returnObject
+              density="compact"
+              autocomplete="off"
+              clearOnSelect
+              noFilter
+              autoSelectFirst
+            >
+              <template #chip="{ props, item }">
+                <VChip v-bind="props" :text="displayDef(item)"></VChip>
+              </template>
+              <template #item="{ props, item }">
+                <VListItem v-bind="props" :title="displayDef(item)">
+                  <template #append v-if="item.word">
+                    <Glyphs
+                      :width="20"
+                      centerLine
+                      readonly
+                      :modelValue="item.word.glyphs"
+                    />
+                  </template>
+                </VListItem>
+              </template>
+            </VAutocomplete>
+
+            <VAutocomplete
+              label="Categories"
+              :items="categoryItems"
+              multiple
+              v-model:search="categorySearch"
+              :loading="categoriesLoading"
+              autoSelectFirst
+              clearOnSelect
+              variant="filled"
+              v-model="word.categories"
+              hideDetails
+              chips
+              closableChips
+              density="compact"
+              autocomplete="off"
+            >
+              <template #item="{ props, item }">
+                <VListItem
+                  v-bind="props"
+                  :prependIcon="
+                    extantCategories.has(item.toLowerCase())
+                      ? undefined
+                      : 'mdi-plus'
+                  "
+                ></VListItem>
+              </template>
+              <template #chip="{ props, item }">
+                <VChip
+                  v-bind="props"
+                  :prependIcon="
+                    extantCategories.has(item.toLowerCase())
+                      ? undefined
+                      : 'mdi-plus'
+                  "
+                ></VChip>
+              </template>
+            </VAutocomplete>
+            <ColorSelector v-model="word.color" />
+          </div>
+          <FormWord
+            v-model="word.glyphs"
+            @update:modelValue="onWordUpdate"
+            :centerline="centerline"
+          /> </template
+        ><template v-else-if="word.type === 'text'">
+          <VTextField
+            label="Text"
+            hideDetails
+            name="text"
+            v-model="word.text"
+          ></VTextField>
+        </template>
+      </div>
+      <br />
+      <div class="phrase">
+        <template v-for="(word, wordIndex) of words" :key="wordIndex">
+          <VCard class="word" :class="{ active: wordIndex === wordEditIndex }">
+            <VCardText v-if="word.type === 'glyph'">
+              <div>
+                {{
+                  word.defs
+                    .map(
+                      (def) => `${def.def}${"".padStart(def.uncertainty, "?")}`,
+                    )
+                    .join("/")
+                }}
+              </div>
+              <div
+                class="glyphs"
+                :class="{ active: wordIndex === wordEditIndex }"
+                @click="wordEditIndex = wordIndex"
+              >
+                <Glyphs
+                  :modelValue="
+                    word.glyphs.length ? word.glyphs : [getInitialGlyph()]
+                  "
+                  :centerLine="centerline"
+                  readonly
+                  :color="word.color && Color[word.color]"
+                />
+              </div>
+            </VCardText>
+            <VCardText
+              class="text"
+              :class="{ active: wordIndex === wordEditIndex }"
+              v-else
+              @click="wordEditIndex = wordIndex"
+              >{{ word.text }}</VCardText
+            >
+          </VCard>
+        </template>
+      </div>
+    </VCardText>
+    <VCardActions>
+      <VBtn
+        color="primary"
+        variant="elevated"
+        :disabled="!words.length"
+        @click="submit"
+        >Submit {{ words.length <= 1 ? "Word" : "Phrase" }}</VBtn
+      >
+    </VCardActions>
+  </VCard>
 </template>

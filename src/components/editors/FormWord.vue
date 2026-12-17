@@ -5,7 +5,7 @@ import { applyGlyphSideHalf, getInitialGlyph, glyphIsEmpty } from "../../utils";
 import Glyphs from "./Glyphs.vue";
 const props = defineProps<{
   centerline: boolean;
-  hidePlaceholders: boolean;
+  hidePlaceholders?: boolean;
 }>();
 const glyphs = defineModel<GlyphData[]>({ required: true });
 function updateGlyphs(newGlyphs: GlyphData[]) {

@@ -1,6 +1,8 @@
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 import ViteFonts from "unplugin-fonts/vite";
+import VueRouter from "vue-router/vite";
+
 // https://vite.dev/config/
 export default defineConfig({
   devtools: {
@@ -8,6 +10,7 @@ export default defineConfig({
     apply: "serve",
   },
   plugins: [
+    VueRouter({ experimental: { paramParsers: true } }),
     vue(),
     ViteFonts({
       fontsource: {

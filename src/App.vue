@@ -1,13 +1,7 @@
-<script setup lang="ts">
-import CreateWord from "./components/CreatePhrase.vue";
-</script>
+<script setup lang="ts"></script>
 
 <template>
   <VApp>
-    <VAppBar>
-      <VTextField placeholder="Search" :appendIcon="'mdi-magnify'"></VTextField>
-      <CreateWord></CreateWord>
-    </VAppBar>
-    <VMain> </VMain>
+    <VMain><RouterView /></VMain>
   </VApp>
 </template>
