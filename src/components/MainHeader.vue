@@ -34,7 +34,6 @@ const titleGlyph = computed(() => {
       /></RouterLink>
     </template>
     <VTextField placeholder="Search" :appendIcon="'mdi-magnify'"></VTextField>
-    <span style="color: var(--placeholder-hover)">Test</span>
     <slot name="actions"></slot>
   </VAppBar>
 </template>

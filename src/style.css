@@ -145,6 +145,9 @@
     font-size: 16px;
   } */
 }
+.text {
+  font-family: Georgia, "Times New Roman", Times, serif;
+}
 
 /* body {
   margin: 0;

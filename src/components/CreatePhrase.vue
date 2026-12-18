@@ -781,7 +781,7 @@ function duplicateWord() {
 .glyphs {
   display: flex;
 }
-.text {
+.text:not(.glyph-translation) {
   align-content: center;
   font-size: 2em;
   /* font-weight: 400; */
@@ -790,7 +790,7 @@ function duplicateWord() {
   display: flex;
   flex-wrap: wrap;
   gap: var(--size-3);
-  :is(.glyphs, .text) {
+  :is(.glyphs, .word-text) {
     cursor: pointer;
     &:hover {
       background-color: var(--surface-2);
@@ -957,14 +957,18 @@ function duplicateWord() {
           <VCard class="word" :class="{ active: wordIndex === wordEditIndex }">
             <VCardText v-if="word.type === 'glyph'">
               <div>
-                <span v-if="translations[wordIndex]">{{
-                  translations[wordIndex]
-                }}</span>
+                <span
+                  v-if="translations[wordIndex]"
+                  class="text glyph-translation"
+                  >{{ translations[wordIndex] }}</span
+                >
                 <template
                   v-else
                   v-for="(def, index) of word.defs"
                   :key="def.def"
-                  ><span>{{ displayDef(def) }}</span
+                  ><span class="text glyph-translation">{{
+                    displayDef(def)
+                  }}</span
                   >{{ index !== word.defs.length - 1 ? "/" : "" }}</template
                 >
               </div>
@@ -986,7 +990,7 @@ function duplicateWord() {
               </div>
             </VCardText>
             <VCardText
-              class="text"
+              class="word-text text"
               :class="{
                 active: wordIndex === wordEditIndex,
               }"

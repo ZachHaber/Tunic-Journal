@@ -2,7 +2,19 @@
 import MainHeader from "../components/MainHeader.vue";
 import { toRouteLocation } from "../utils.ts";
 </script>
-
+<style lang="css" scoped>
+.cards {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-evenly;
+  margin-top: var(--size-4);
+}
+.subCards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-4);
+}
+</style>
 <template>
   <div>
     <MainHeader>
@@ -13,6 +25,21 @@ import { toRouteLocation } from "../utils.ts";
       </template>
     </MainHeader>
 
-    <h1>Home</h1>
+    <div class="cards">
+      <VCard>
+        <VCardTitle>Journal</VCardTitle>
+        <VCardText class="subCards">
+          <VCard variant="tonal">
+            <VCardTitle>Phrases</VCardTitle>
+          </VCard>
+          <VCard variant="tonal">
+            <VCardTitle>Dictionary</VCardTitle>
+          </VCard>
+          <VCard :to="toRouteLocation('/create')" variant="tonal">
+            <VCardTitle>Create</VCardTitle>
+          </VCard>
+        </VCardText>
+      </VCard>
+    </div>
   </div>
 </template>
