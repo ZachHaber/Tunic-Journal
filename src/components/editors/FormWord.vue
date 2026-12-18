@@ -133,12 +133,20 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
     flex-grow: 1;
   }
 }
+.v-icon {
+  font-size: 2em;
+}
 </style>
 <template>
   <div class="FormWord">
     <div class="shifts">
-      <VBtn @click="shift('left', 'top')"><VIcon>mdi-chevron-left</VIcon></VBtn>
-      <VBtn @click="shift('left', 'bottom')"
+      <VBtn title="Shift Top Left" variant="tonal" @click="shift('left', 'top')"
+        ><VIcon>mdi-chevron-left</VIcon></VBtn
+      >
+      <VBtn
+        title="Shift Bottom Left"
+        variant="tonal"
+        @click="shift('left', 'bottom')"
         ><VIcon>mdi-chevron-left</VIcon></VBtn
       >
     </div>
@@ -153,10 +161,16 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
       ></Glyphs>
     </div>
     <div class="shifts">
-      <VBtn @click="shift('right', 'top')"
+      <VBtn
+        title="Shift Top Right"
+        variant="tonal"
+        @click="shift('right', 'top')"
         ><VIcon>mdi-chevron-right</VIcon></VBtn
       >
-      <VBtn @click="shift('right', 'bottom')"
+      <VBtn
+        title="Shift Bottom Right"
+        variant="tonal"
+        @click="shift('right', 'bottom')"
         ><VIcon>mdi-chevron-right</VIcon></VBtn
       >
     </div>

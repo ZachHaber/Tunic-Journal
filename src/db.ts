@@ -1,5 +1,6 @@
 import { Dexie, type EntityTable } from "dexie";
 import type { DBWord, Phrase, Word } from "./types";
+import { filterMap, zIgnore } from "./utils";
 
 export const db = new Dexie("tunic-journal") as Dexie & {
   phrases: EntityTable<Phrase, "id">;
@@ -12,6 +13,7 @@ function wordToDbWord(word: Word): DBWord {
       ...word,
       defs_def: word.defs.map((def) => def.def),
       defs_uncertainty: word.defs.map((def) => def.uncertainty),
+      defs_category: filterMap(word.defs, (def) => def.category ?? zIgnore),
       glyphs_hash: word.glyphs.map((glyph) => glyph.hash),
       context: word.context || undefined,
     };
@@ -23,6 +25,7 @@ function dbWordToWord(word: DBWord): Word {
     const {
       defs_def: _def,
       defs_uncertainty: _unc,
+      defs_category: _dCat,
       glyphs_hash: _hashes,
       ...rest
     } = word;
@@ -87,6 +90,6 @@ db.use({
   },
 });
 db.version(1).stores({
-  phrases: `++id,*wordIds,*pages,context,*categories,*wordHashes`,
-  words: `++id,type,text,color,&hash,*pages,*categories,context,*defs_def,*defs_uncertainty,*glyphs_hash`,
+  phrases: `++id,*wordIds,*pages,context,*categories,*wordHashes,*translations,translation`,
+  words: `++id,type,text,color,&hash,*pages,*categories,context,*defs_def,*defs_uncertainty,*defs_category,*glyphs_hash`,
 });

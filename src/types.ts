@@ -37,6 +37,7 @@ export interface Candidate {
    * 0 is high, 1 is low, 2 is *very* low
    */
   uncertainty: number;
+  category?: string;
 }
 
 export interface GlyphWord {
@@ -52,7 +53,7 @@ export interface GlyphWord {
 }
 export interface TextWord {
   type: "text";
-  color?: string;
+  color?: Color;
   text: string;
   id: number;
 }
@@ -61,6 +62,7 @@ export type Word = GlyphWord | TextWord;
 export type DBWord =
   | (GlyphWord & {
       defs_def: string[];
+      defs_category: string[];
       defs_uncertainty: number[];
       glyphs_hash: string[];
     })
@@ -82,4 +84,12 @@ export interface Phrase {
    * Separate set of categories from the words
    */
   categories: string[];
+  /**
+   * The translation for the words in the phrase
+   */
+  translations: string[];
+  /**
+   * The full translation put together with "___" in place of any words without a translation at all
+   */
+  translation: string;
 }

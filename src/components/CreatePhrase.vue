@@ -1,51 +1,131 @@
 <script setup lang="ts">
-import { computed, reactive, ref, toRaw } from "vue";
+import { computed, ref, toRaw } from "vue";
 import { deepToRaw } from "vuetify/lib/util/helpers.mjs";
 import { db } from "../db.ts";
 import { toast } from "../helpers.ts";
 import { useLiveQuery } from "../queries/dexieVue.ts";
 import {
   type Candidate,
+  type GlyphData,
   type GlyphWord,
+  type TextWord,
   type Word,
   type WordType,
 } from "../types.ts";
 import {
   Color,
   displayDef,
+  filterMap,
   getInitialGlyph,
-  glyphIsEmpty,
   hashWord,
+  iteratorFilterMap,
+  zIgnore,
 } from "../utils.ts";
+import CategorySelect from "./editors/CategorySelect.vue";
+import ColorSelector from "./editors/ColorSelector.vue";
 import FormWord from "./editors/FormWord.vue";
 import Glyphs from "./editors/Glyphs.vue";
-import ColorSelector from "./editors/ColorSelector.vue";
-import CategorySelect from "./editors/CategorySelect.vue";
 import PageSelect from "./editors/PageSelect.vue";
+import type {
+  CandidatePlus,
+  RemovedDefsEvent,
+  UpdateDefsEvent,
+} from "./editors/DefinitionSelect.vue";
+import DefinitionSelect from "./editors/DefinitionSelect.vue";
 
 const centerline = ref(true);
 const wordEditIndex = ref(0);
 const isPhrase = ref(false);
-const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
+/**
+ * By hash for extant words,
+ * by negative id for new words
+ */
+const wordData = ref(
+  new Map<number | string, GlyphWord>([[-1, getInitialWord("glyph", -1)]]),
+);
+const wordList = ref<
+  ({ id: number; originalId: number; hash: string } & (
+    | { type: "glyph"; translations: Record<number, string | null> }
+    | { type: "text"; data: TextWord }
+  ))[]
+>([{ id: -1, originalId: -1, type: "glyph", hash: "", translations: {} }]);
+const wordIdsInUse = computed(
+  () =>
+    new Set(
+      filterMap(wordList.value, (word) =>
+        word.type === "glyph" ? word.id : zIgnore,
+      ),
+    ),
+);
+const wordsByHash = computed(
+  () =>
+    new Map(
+      iteratorFilterMap(wordData.value.values(), (word) =>
+        word.id > 0 || wordIdsInUse.value.has(word.id)
+          ? ([word.hash, word] as const)
+          : zIgnore,
+      ),
+    ),
+);
+const { data: extantWords } = useLiveQuery({
+  defaultValue: [],
+  args() {
+    return Array.from(wordData.value.values())
+      .filter((word) => word.type === "glyph")
+      .map((word) => word.hash);
+  },
+  query: (args) => db.words.where("hash").anyOf(args).toArray(),
+});
+const extantWordsByHash = computed(
+  () =>
+    new Map(
+      filterMap(extantWords.value, (word) =>
+        word.type === "glyph" ? ([word.hash, word] as const) : zIgnore,
+      ),
+    ),
+);
+
+const words = computed(() =>
+  wordList.value.map((word) => {
+    if (word.type === "text") return word.data;
+    if (word.hash === "") {
+      // Override this for an empty word
+      // So that creating multiple glyphs at once doesn't mess with people!
+      return word.id > 0
+        ? wordData.value.get(word.originalId)!
+        : wordData.value.get(word.id)!;
+    }
+    let byHash =
+      wordsByHash.value.get(word.hash) ??
+      extantWordsByHash.value.get(word.hash);
+    if (byHash) {
+      if (byHash.id === word.originalId) {
+        byHash = extantWordsByHash.value.get(word.hash);
+      }
+    }
+    return byHash ?? wordData.value.get(word.originalId)!;
+  }),
+);
+const translations = computed(() =>
+  wordList.value.map((entry, wordIndex) => {
+    if (!isPhrase.value) return undefined;
+    if (entry.type === "text") return undefined;
+    const word = words.value[wordIndex] as GlyphWord;
+    if (!isPhrase) return undefined;
+    const def = word.defs.find(
+      (def) => def.def === entry.translations[entry.id],
+    );
+    return def ? displayDef(def) : undefined;
+  }),
+);
+
+// const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
 const pages = ref<number[]>([]);
-const context = ref("");
+const context = ref<string | undefined>(undefined);
 const categories = ref<string[]>([]);
 
-const defInput = ref("");
-const { data: defWords } = useLiveQuery({
-  query: (search) =>
-    db.words
-      .where("defs_def")
-      .startsWithIgnoreCase(search)
-      .distinct()
-      .limit(10)
-      .toArray((r) => r as GlyphWord[]),
-  args: defInput,
-  defaultValue: [],
-});
-
 function getNextId(): number {
-  return words.reduce((id, word) => Math.min(id, word.id), 0) - 1;
+  return Math.min(...wordList.value.map((word) => word.originalId), 0) - 1;
 }
 function getInitialWord<T extends WordType>(
   type: T,
@@ -74,134 +154,329 @@ function getInitialWord<T extends WordType>(
       return type;
   }
 }
-const word = computed(() => words[wordEditIndex.value]);
-function onWordUpdate() {
-  const word = words[wordEditIndex.value];
-  if (word.type === "text") return;
-  word.hash = hashWord(word, true);
-  if (word.id > 0) {
-    // Unlink from existing word if the user changes the glyph!
-    word.id = getNextId();
+const listEntry = computed(() => wordList.value[wordEditIndex.value]);
+const word = computed(() => words.value[wordEditIndex.value]);
+function onUpdateWord(glyphData: GlyphData[]) {
+  const hash = hashWord(glyphData);
+  const wordIndex = wordEditIndex.value;
+  const listEntry = wordList.value[wordIndex];
+  const extant =
+    hash === ""
+      ? wordData.value.get(listEntry.originalId)
+      : wordsByHash.value.get(hash) || extantWordsByHash.value.get(hash);
+  if (listEntry.type === "text") return;
+  const baseWord = wordData.value.get(listEntry.originalId);
+  if (!baseWord) return;
+  baseWord.glyphs = glyphData;
+  baseWord.hash = hash;
+  const updatedListEntry = { ...listEntry, hash };
+  if (!extant) {
+    if (listEntry.id !== listEntry.originalId) {
+      // This is no longer linked to an existing word!
+      updatedListEntry.id = listEntry.originalId;
+    }
+    wordList.value[wordIndex] = updatedListEntry;
+    return;
   }
+  if (listEntry.id !== extant.id) {
+    updatedListEntry.id = extant.id;
+  }
+  wordList.value[wordIndex] = updatedListEntry;
 }
 function addWord(type: WordType) {
-  words.push(getInitialWord(type));
-  wordEditIndex.value = words.length - 1;
+  const wordIndex = wordEditIndex.value;
+  let listEntry: (typeof wordList.value)[number];
+  if (type === "text") {
+    const data = getInitialWord(type);
+    listEntry = {
+      id: data.id,
+      originalId: data.id,
+      data,
+      hash: "",
+      type: "text",
+    };
+  } else {
+    const word = getInitialWord(type);
+    listEntry = {
+      id: word.id,
+      originalId: word.id,
+      hash: word.hash,
+      type: "glyph",
+      translations: {},
+    };
+    wordData.value.set(word.id, word);
+  }
+  wordList.value.splice(wordIndex + 1, 0, listEntry);
+  wordEditIndex.value = wordIndex + 1;
 }
 function reset() {
   wordEditIndex.value = 0;
-  words.splice(0, words.length, getInitialWord("glyph"));
+  const word = getInitialWord("glyph");
+  wordData.value.clear();
+  wordData.value.set(word.id, word);
+  wordList.value = [
+    {
+      type: "glyph",
+      hash: word.hash,
+      id: word.id,
+      originalId: word.id,
+      translations: {},
+    },
+  ];
+
   isPhrase.value = false;
   pages.value = [];
   context.value = "";
   categories.value = [];
 }
-function parseDefinition(input: string): Candidate | undefined {
-  const [inputVal, uncertainty] = input.split(/(?<!\?)(?=\?+$)/);
-  if (!inputVal.length) return;
-  return {
-    def: inputVal,
-    uncertainty: uncertainty?.length ?? 0,
+
+function updateDefinitions(value: Candidate[]) {
+  const { key, word } = getEditWordReference();
+  console.log(value, key, word);
+  // const prevTranslations = word.defs.
+  wordData.value.set(key, { ...word, defs: value });
+  // const sharedEntries = wordList.value.filter(entry=>entry.id===word.id);
+  // const translations =
+}
+function replaceWordByDef(overrideValue: CandidatePlus) {
+  const wordIndex = wordEditIndex.value;
+  const entry = wordList.value[wordIndex];
+  if (entry.type === "text") return;
+  if (
+    overrideValue.word.id > 0 &&
+    !wordData.value.has(overrideValue.word.hash)
+  ) {
+    wordData.value.set(
+      overrideValue.word.hash,
+      JSON.parse(JSON.stringify(overrideValue.word)),
+    );
+  }
+  wordList.value[wordIndex] = {
+    ...entry,
+    hash: overrideValue.word.hash,
+    id: overrideValue.word.id,
+    translations: {
+      ...entry.translations,
+      [overrideValue.word.id]: overrideValue.def,
+    },
   };
 }
-function addDefinition(value: CandidateItems[]) {
-  const word = words[wordEditIndex.value];
-  if (word.type === "text") return;
-  const overrideValue = value.find(
-    (value): value is CandidatePlus => !!value.word,
-  );
-  if (overrideValue) {
-    // Replace the current instance with the selected glyph!
-    words[wordEditIndex.value] = JSON.parse(JSON.stringify(overrideValue.word));
-    defInput.value = "";
-    return;
-  }
-  defInput.value = "";
-}
-// const wordDefs = computed(
-//   () =>
-//     new Set(
-//       word.value.type === "glyph" ? word.value.defs.map((def) => def.def) : [],
-//     ),
-// );
-type CandidatePlus = Candidate & { word: GlyphWord };
-type CandidateItems =
-  | (Candidate & Partial<Omit<CandidatePlus, keyof Candidate>>)
-  | CandidatePlus;
-const extantDefs = computed(() => {
-  const search = defInput.value.toLowerCase();
-  return defWords.value.flatMap((word) => {
-    const relevantDefs = word.defs.filter((def) =>
-      def.def.toLowerCase().startsWith(search),
-    );
-    return relevantDefs.map<CandidatePlus>((def) => ({
-      ...def,
-      word,
-    }));
+function removeDefinition({ defs, removedDefs }: RemovedDefsEvent) {
+  const { key, word } = getEditWordReference();
+  const removedSet = new Set(removedDefs.map((def) => def.def));
+  wordData.value.set(key, { ...word, defs });
+  let wordListChanged = false;
+  const updatedWordList = wordList.value.map((entry) => {
+    if (entry.type === "text" || entry.id !== word.id) return entry;
+    if (!removedSet.has(entry.translations[word.id] as string)) return entry;
+    wordListChanged = true;
+    return {
+      ...entry,
+      translations: {
+        ...entry.translations,
+        [word.id]: null,
+      },
+    };
   });
-});
-// const extantDefTexts = computed(
-//   () =>
-//     new Set(
-//       defWords.value.flatMap((word) =>
-//         word.defs.map((def) => def.def.toLowerCase()),
-//       ),
-//     ),
-// );
-const defItems = computed((): CandidateItems[] => {
-  const def = parseDefinition(defInput.value);
-  if (!def) return [];
-  const extant = extantDefs.value;
-  // if (wordDefs.value.has(def.def)) {
-  // }
-  return [{ ...def }, ...extant];
-});
+  if (wordListChanged) {
+    wordList.value = updatedWordList;
+  }
+}
+function updateDefinition(value: UpdateDefsEvent) {
+  const { key, word } = getEditWordReference();
+  const { def: newDef, index: defIndex, oldDef } = value;
+  const defs = word.defs.map(
+    (def, index): Candidate => (defIndex === index ? newDef : def),
+  );
+  wordData.value.set(key, { ...word, defs });
+  let wordListChanged = false;
+  const updatedWordList = wordList.value.map((entry) => {
+    if (entry.type === "text" || entry.id !== word.id) return entry;
+    if (entry.translations[word.id] !== oldDef.def) return entry;
+    wordListChanged = true;
+    return {
+      ...entry,
+      translations: {
+        ...entry.translations,
+        [word.id]: value.def.def,
+      },
+    };
+  });
+  if (wordListChanged) {
+    wordList.value = updatedWordList;
+  }
+}
 
 async function deleteWord() {
-  const word = words[wordEditIndex.value];
-  if (word.type === "glyph" && word.glyphs.length) {
+  const wordIndex = wordEditIndex.value;
+  const entry = wordList.value[wordIndex];
+  if (entry.type === "glyph" && entry.hash.length) {
     const result = await toast.prompt({
       title: "Delete Current Word?",
       answers: { Yes: true, No: false },
     });
     if (!result) return;
   }
-  if (words.length === 1) {
-    words[0] = getInitialWord("glyph");
+  const id = entry.originalId;
+  const sharedWords = wordList.value.filter(
+    (word) => word.type === "glyph" && word.id === id && word.originalId !== id,
+  );
+  let newSharedId: number | undefined;
+  for (const shared of sharedWords) {
+    // These all pointed to this entry that is being deleted for their data!
+    // Due to sharing the same hash!
+    if (!newSharedId) {
+      newSharedId ||= shared.originalId;
+      const deletedWord = wordData.value.get(entry.originalId)!;
+      wordData.value.set(newSharedId, { ...deletedWord, id: newSharedId });
+    }
+    shared.id = newSharedId;
+    if (shared.type === "glyph") {
+      if (shared.translations[id] !== shared.translations[newSharedId]) {
+        shared.translations[newSharedId] = shared.translations[id];
+      }
+      delete shared.translations[id];
+    }
+  }
+  wordData.value.delete(entry.originalId);
+
+  if (wordList.value.length === 1) {
+    const word = getInitialWord("glyph");
+    wordList.value[0] = {
+      id: word.id,
+      originalId: word.id,
+      type: "glyph",
+      hash: word.hash,
+      translations: {},
+    };
+    wordData.value.set(word.id, word);
   } else {
-    words.splice(wordEditIndex.value, 1);
-    wordEditIndex.value = Math.min(wordEditIndex.value, words.length - 1);
+    wordList.value.splice(wordIndex, 1);
+    wordEditIndex.value = Math.min(wordIndex, wordList.value.length - 1);
   }
 }
 function move(dir: "left" | "right") {
+  const wordIndex = wordEditIndex.value;
   const newIndex = Math.max(
-    Math.min(wordEditIndex.value + (dir === "left" ? -1 : 1), words.length - 1),
+    Math.min(wordIndex + (dir === "left" ? -1 : 1), wordList.value.length - 1),
     0,
   );
-  if (wordEditIndex.value === newIndex) return;
-  [words[wordEditIndex.value], words[newIndex]] = [
-    words[newIndex],
-    words[wordEditIndex.value],
+  if (wordIndex === newIndex) return;
+  [wordList.value[wordIndex], wordList.value[newIndex]] = [
+    wordList.value[newIndex],
+    wordList.value[wordIndex],
   ];
   wordEditIndex.value = newIndex;
 }
+function getEditWordReference(): {
+  key: string | number;
+  word: GlyphWord;
+  /**
+   * The index of the original wordEditIndex
+   */
+  editIndex: number;
+} {
+  const wordIndex = wordEditIndex.value;
+  const entry = wordList.value[wordIndex];
+  if (entry.id > 0 || words.value[wordIndex].id > 0) {
+    if (!wordData.value.has(entry.hash)) {
+      const extantWord = extantWordsByHash.value.get(entry.hash)!;
+      if (!extantWord)
+        throw new TypeError(
+          `Extant word missing for id=${entry.id} ${entry.hash}`,
+        );
+      wordData.value.set(entry.hash, structuredClone(deepToRaw(extantWord)));
+    }
+    if (entry.id !== words.value[wordIndex].id) {
+      wordList.value[wordIndex] = { ...entry, id: words.value[wordIndex].id };
+    }
+    return {
+      word: wordData.value.get(entry.hash)!,
+      key: entry.hash,
+      editIndex: wordIndex,
+    };
+  }
+  if (entry.hash === "") {
+    return {
+      word: wordData.value.get(entry.originalId)!,
+      key: entry.originalId,
+      editIndex: wordIndex,
+    };
+  }
+  return {
+    word: wordData.value.get(entry.id)!,
+    key: entry.id,
+    editIndex: wordIndex,
+  };
+}
+
+function onColorChange(color: Color | undefined) {
+  const { key, word } = getEditWordReference();
+  wordData.value.set(key, { ...word, color: color || undefined });
+}
+function onContextChange(context: string | undefined) {
+  const { key, word } = getEditWordReference();
+  wordData.value.set(key, { ...word, context: context || undefined });
+}
+function onWordPagesChanged(pages: number[]) {
+  const { key, word } = getEditWordReference();
+  wordData.value.set(key, { ...word, pages });
+}
+function onWordCategoriesChanged(categories: string[]) {
+  const { key, word } = getEditWordReference();
+  wordData.value.set(key, { ...word, categories });
+}
+// function onWordDefsChanged(categories: string[]){
+//   const { key, word } = getEditWordReference();
+//   wordData.value.set(key, { ...word, categories });
+// }
+
 async function submit() {
-  if (!words.length || words.every((word) => word.type === "text")) {
+  if (
+    !wordList.value.length ||
+    wordList.value.every((word) => word.type === "text")
+  ) {
     toast.warning("Must include a glyph to submit");
     return;
   }
-  if (
-    words.some(
-      (word) =>
-        word.type === "glyph" &&
-        (!word.glyphs.length ||
-          word.glyphs.every((glyph) => glyphIsEmpty(glyph))),
-    )
-  ) {
+  if (wordList.value.some((word) => word.type === "glyph" && !word.hash)) {
     toast.warning("Cannot save empty glyph words");
     return;
   }
-  const wordsBase = words.map((word) => deepToRaw(word));
+  const list = wordList.value;
+  const wordsBase = list.map((entry) => {
+    if (entry.type === "text") return deepToRaw(entry.data);
+    const word =
+      wordData.value.get(entry.hash) ?? wordData.value.get(entry.id)!;
+    if (!word) {
+      toast.error(
+        "Something went wrong setting up the words. Please refresh and try again!",
+      );
+      console.info({
+        entry: deepToRaw(entry),
+        wordData: deepToRaw(wordData.value),
+        list: deepToRaw(list),
+      });
+      throw new TypeError("Missing word for entry");
+    }
+    return deepToRaw(word);
+  });
+  const translationList = isPhrase
+    ? list.map((entry, index) => {
+        if (entry.type === "text") return entry.data.text;
+        const word = wordsBase[index] as GlyphWord;
+        // If a word doesn't actually have the translation as a def associated with the word
+        // then it is likely something that wasn't cleaned up previously!
+        // or something else went wrong
+        // but it definitely shouldn't be part of the phrase's translation!
+        const translation = entry.translations[word.id];
+        const def = translation
+          ? word.defs.find((def) => def.def === translation)
+          : null;
+        return def?.def || "";
+      })
+    : [];
+
   const wordByHash = wordsBase.reduce((map, word) => {
     if (word.type !== "glyph") return map;
     if (map.has(word.hash)) return map;
@@ -215,10 +490,13 @@ async function submit() {
   const extantWordsByHash = new Map(
     extantGlyphWords.map((word) => [word.hash, word]),
   );
-  let nextFakeId = getNextId();
   const mappedWords = Array.from(wordByHash.values()).map((word): GlyphWord => {
     const extant = extantWordsByHash.get(word.hash);
     if (!extant) {
+      if (word.id > 0) {
+        console.info({ word });
+        throw new Error(`Glyph Word id ${word.id} had glyphs changed somehow!`);
+      }
       const wordOverrides: Partial<GlyphWord> = {};
       if (isPhrase.value) {
         wordOverrides.context = undefined;
@@ -226,54 +504,54 @@ async function submit() {
       } else {
         wordOverrides.context = word.context?.trim() || undefined;
       }
-      if (word.id >= 0) {
-        // Turns out this is a new word after all!
-        return { ...word, ...wordOverrides, id: nextFakeId-- };
-      }
       return { ...word, ...wordOverrides };
     }
     const id = extant.id;
-    if (id === word.id) {
-      // Direct update - the user selected this and knows this is the one
-      return word;
-    }
-    // This is either a new word that turns out to be an existing one
-    // Or an existing one that was modified into a new word without re-linking to the
-    // correct other existing word
-    const wordDefs = word.defs.reduce((map, def) => {
-      return map.set(def.def.toLowerCase(), def);
-    }, new Map<string, Candidate>());
-    const extantDefs = new Set(extant.defs.map((def) => def.def.toLowerCase()));
-    const defs = extant.defs
-      .map((def) => {
-        const wordDef = wordDefs.get(def.def.toLowerCase());
-        if (!wordDef) return def;
-        return {
-          ...def,
-          uncertainty: Math.min(wordDef.uncertainty, def.uncertainty),
-        };
-      })
-      .concat(
-        word.defs.filter((def) => !extantDefs.has(def.def.toLowerCase())),
+    if (id !== word.id) {
+      console.info({ word, extant });
+      throw new Error(
+        `Glyph Word id ${word.id} somehow maps to a different word!`,
       );
-    return {
-      ...word,
-      categories: Array.from(
-        new Set(word.categories).union(new Set(extant.categories)),
-      ),
-      color: word.color ?? extant.color,
-      pages: Array.from(
-        new Set(word.pages).union(new Set(extant.pages)),
-      ).sort(),
-      context:
-        word.context === extant.context
-          ? extant.context
-          : word.context && extant.context
-            ? extant.context.concat(`\n`, word.context)
-            : word.context || extant.context,
-      defs,
-      id,
-    };
+    }
+    // Direct update - the user selected this and knows this is the one
+    return word;
+    // // This is either a new word that turns out to be an existing one
+    // // Or an existing one that was modified into a new word without re-linking to the
+    // // correct other existing word
+    // const wordDefs = word.defs.reduce((map, def) => {
+    //   return map.set(def.def.toLowerCase(), def);
+    // }, new Map<string, Candidate>());
+    // const extantDefs = new Set(extant.defs.map((def) => def.def.toLowerCase()));
+    // const defs = extant.defs
+    //   .map((def) => {
+    //     const wordDef = wordDefs.get(def.def.toLowerCase());
+    //     if (!wordDef) return def;
+    //     return {
+    //       ...def,
+    //       uncertainty: Math.min(wordDef.uncertainty, def.uncertainty),
+    //     };
+    //   })
+    //   .concat(
+    //     word.defs.filter((def) => !extantDefs.has(def.def.toLowerCase())),
+    //   );
+    // return {
+    //   ...word,
+    //   categories: Array.from(
+    //     new Set(word.categories).union(new Set(extant.categories)),
+    //   ),
+    //   color: word.color ?? extant.color,
+    //   pages: Array.from(
+    //     new Set(word.pages).union(new Set(extant.pages)),
+    //   ).sort(),
+    //   context:
+    //     word.context === extant.context
+    //       ? extant.context
+    //       : word.context && extant.context
+    //         ? extant.context.concat(`\n`, word.context)
+    //         : word.context || extant.context,
+    //   defs,
+    //   id,
+    // };
   });
   for (const word of mappedWords) {
     // Update the wordByHash map to the mapped words so they'll have the new correct ids!
@@ -310,35 +588,83 @@ async function submit() {
           },
         ]),
       );
-      if (words.length === 1) {
+      if (!isPhrase.value) {
         // Only need to add the single word!
         // It's not a full phrase - that consists of more than 1 word!
         return;
       }
-      const wordIds = wordsBase.map((word) => {
+      const wordIds = list.map((word) => {
+        if (word.id > 0) return word.id;
         const newId = addedWords.get(
           word.type === "glyph" ? word.hash : word.id,
         )?.id;
         if (!newId) {
           console.info(word);
           throw TypeError(
-            `${word.type === "glyph" ? word.hash : word.text} missing its official id!`,
+            `${word.type === "glyph" ? word.hash : word.data.text} missing its official id!`,
           );
         }
         return newId;
       });
+      const translation = translationList
+        .map((text) => text || "___")
+        .join(" ");
       await db.phrases.add({
         wordIds,
         wordHashes: Array.from(wordByHash.keys()),
         pages: toRaw(pages.value),
         centerline: centerline.value,
-        context: context.value.trim() || undefined,
+        context: context.value?.trim() || undefined,
         categories: [],
+        translation,
+        translations: translationList,
       });
+      toast.success(`Saved ${isPhrase.value ? "Phrase" : "Word"}!`);
+      reset();
     });
   } catch (error) {
     console.error(error);
     toast.error("Failed to saved submission");
+  }
+}
+function convertToPhrase() {
+  if (wordList.value.length !== 1) return;
+  const entry = wordList.value[0];
+  // This is an existing word
+  const word = wordsByHash.value.get(entry.hash);
+  if (!word) {
+    reset();
+    isPhrase.value = !isPhrase.value;
+    return;
+  }
+  if (isPhrase.value) {
+    isPhrase.value = false;
+    if (entry.id > 0) {
+      const original = extantWordsByHash.value.get(entry.hash);
+      if (!original) return;
+      word.context = original.context;
+      word.pages = original.pages;
+      pages.value = [];
+      context.value = undefined;
+    } else {
+      word.pages = pages.value;
+      word.context = context.value;
+      pages.value = [];
+      context.value = undefined;
+    }
+  } else {
+    isPhrase.value = true;
+    if (entry.id < 0) {
+      pages.value = word.pages;
+      context.value = word.context;
+      word.pages = [];
+      word.context = undefined;
+    } else {
+      const original = extantWordsByHash.value.get(entry.hash);
+      if (!original) return;
+      word.context = original.context;
+      word.pages = original.pages;
+    }
   }
 }
 </script>
@@ -359,6 +685,11 @@ async function submit() {
 }
 .glyphs {
   display: flex;
+}
+.text {
+  align-content: center;
+  font-size: 2em;
+  /* font-weight: 400; */
 }
 .phrase {
   display: flex;
@@ -402,7 +733,7 @@ async function submit() {
       ></VCheckbox>
       <div v-if="isPhrase">
         <VTextarea
-          label="Phrase Context"
+          label="Phrase Notes"
           class="textarea"
           v-model="context"
         ></VTextarea>
@@ -414,7 +745,7 @@ async function submit() {
         <PageSelect v-model="pages" />
       </div>
       <VCardActions>
-        <VBtn v-if="!isPhrase" @click="isPhrase = true">Convert to Phrase</VBtn>
+        <VBtn v-if="!isPhrase" @click="convertToPhrase">Convert to Phrase</VBtn>
         <template v-else>
           <VBtn @click="addWord('glyph')" variant="tonal"
             ><VIcon>mdi-plus</VIcon> Glyph</VBtn
@@ -444,61 +775,45 @@ async function submit() {
         </template>
       </VCardActions>
       <div class="word">
-        <template v-if="word.type === 'glyph'">
+        <template v-if="word.type === 'glyph' && listEntry.type === 'glyph'">
           <div class="actions">
-            <VAutocomplete
-              label="Translations"
-              hideDetails
-              name="definition"
-              v-model:search="defInput"
-              v-model:modelValue="word.defs"
-              @update:modelValue="addDefinition"
-              multiple
-              chips
-              closableChips
-              :items="defItems"
-              :itemValue="(def) => `${def.def.toLowerCase()}|${def.word?.id}`"
-              itemTitle="def"
-              returnObject
-              density="compact"
-              autocomplete="off"
-              clearOnSelect
-              noFilter
-              autoSelectFirst
-            >
-              <template #chip="{ props, item }">
-                <VChip v-bind="props" :text="displayDef(item)"></VChip>
-              </template>
-              <template #item="{ props, item }">
-                <VListItem v-bind="props" :title="displayDef(item)">
-                  <template #append v-if="item.word">
-                    <Glyphs
-                      :width="20"
-                      centerLine
-                      readonly
-                      :modelValue="item.word.glyphs"
-                    />
-                  </template>
-                </VListItem>
-              </template>
-            </VAutocomplete>
+            <DefinitionSelect
+              :wordId="word.id"
+              :modelValue="word.defs"
+              @update:modelValue="updateDefinitions"
+              v-model:translation="listEntry.translations[word.id]"
+              @replaceWord="replaceWordByDef"
+              :wordsByHash="wordsByHash"
+              @update="updateDefinition"
+              @remove="removeDefinition"
+              :preventSelection="!isPhrase"
+            />
             <CategorySelect
               :label="isPhrase ? 'Word Categories' : undefined"
-              v-model="word.categories"
+              :modelValue="word.categories"
+              @update:modelValue="onWordCategoriesChanged"
               table="words"
             />
-            <ColorSelector v-model="word.color" />
-            <PageSelect v-if="!isPhrase" v-model="word.pages" />
+            <ColorSelector
+              :modelValue="word.color"
+              @update:modelValue="onColorChange"
+            />
+            <PageSelect
+              v-if="!isPhrase"
+              :modelValue="word.pages"
+              @update:modelValue="onWordPagesChanged"
+            />
             <VTextarea
               v-if="!isPhrase"
-              label="Context"
+              label="Notes"
               class="textarea"
-              v-model="word.context"
+              :modelValue="word.context"
+              @update:modelValue="onContextChange"
             ></VTextarea>
           </div>
           <FormWord
-            v-model="word.glyphs"
-            @update:modelValue="onWordUpdate"
+            :modelValue="word.glyphs"
+            @update:modelValue="onUpdateWord"
             :centerline="centerline"
           /> </template
         ><template v-else-if="word.type === 'text'">
@@ -508,6 +823,7 @@ async function submit() {
             name="text"
             v-model="word.text"
           ></VTextField>
+          <ColorSelector v-model="word.color" />
         </template>
       </div>
       <br />
@@ -516,13 +832,16 @@ async function submit() {
           <VCard class="word" :class="{ active: wordIndex === wordEditIndex }">
             <VCardText v-if="word.type === 'glyph'">
               <div>
-                {{
-                  word.defs
-                    .map(
-                      (def) => `${def.def}${"".padStart(def.uncertainty, "?")}`,
-                    )
-                    .join("/")
-                }}
+                <span v-if="translations[wordIndex]">{{
+                  translations[wordIndex]
+                }}</span>
+                <template
+                  v-else
+                  v-for="(def, index) of word.defs"
+                  :key="def.def"
+                  ><span>{{ displayDef(def) }}</span
+                  >{{ index !== word.defs.length - 1 ? "/" : "" }}</template
+                >
               </div>
               <div
                 class="glyphs"
@@ -541,7 +860,10 @@ async function submit() {
             </VCardText>
             <VCardText
               class="text"
-              :class="{ active: wordIndex === wordEditIndex }"
+              :class="{
+                active: wordIndex === wordEditIndex,
+              }"
+              :style="{ color: word.color ? Color[word.color] : undefined }"
               v-else
               @click="wordEditIndex = wordIndex"
               >{{ word.text }}</VCardText

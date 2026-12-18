@@ -20,5 +20,9 @@ app.component("RouterView", RouterView);
 app
   .use(vuetify)
   .use(router)
-  .use<Settings>(plugin, { iconEnabled: false })
+  .use<Settings>(plugin, {
+    iconEnabled: false,
+    position: "center-center",
+    enableHtmlInterpretation: false,
+  })
   .mount("#app");

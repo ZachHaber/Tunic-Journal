@@ -19,11 +19,11 @@
     var(--placeholder-hover-dark)
   );
   --gray: light-dark(var(--gray-7), var(--gray-6));
-  --stone: light-dark(var(--stone-7), var(--stone-6));
-  --red: light-dark(var(--red-10), red);
+  --stone: light-dark(var(--stone-7), var(--stone-7));
+  --red: light-dark(var(--red-9), var(--red-8));
   --pink: light-dark(var(--pink-7), var(--pink-5));
   --purple: light-dark(var(--purple-7), var(--purple-5));
-  --violet: light-dark(var(--violet-7), var(--violet-4));
+  --violet: light-dark(var(--violet-8), var(--violet-4));
   --indigo: light-dark(var(--indigo-7), var(--indigo-5));
   --blue: light-dark(var(--blue-8), var(--blue-6));
   --cyan: light-dark(var(--cyan-8), var(--cyan-6));
@@ -31,9 +31,9 @@
   --green: light-dark(var(--green-9), var(--green-6));
   --lime: light-dark(var(--lime-9), var(--lime-7));
   --yellow: light-dark(var(--yellow-8), var(--yellow-6));
-  --orange: light-dark(var(--orange-9), var(--orange-7));
-  --choco: light-dark(var(--choco-8), var(--choco-6));
-  --brown: light-dark(var(--brown-7), var(--brown-6));
+  --orange: light-dark(var(--orange-8), var(--orange-7));
+  --choco: light-dark(var(--choco-8), var(--choco-7));
+  --brown: light-dark(var(--brown-7), var(--brown-7));
   --sand: light-dark(var(--sand-6), var(--sand-5));
   --camo: light-dark(var(--camo-8), var(--camo-6));
   --jungle: light-dark(var(--jungle-10), var(--jungle-6));

@@ -11,43 +11,6 @@ import type {
 import type { RouteLocationRaw } from "vue-router";
 import { capitalize } from "lodash-es";
 
-export function objectEntries<T extends object>(
-  obj: T,
-): [keyof T, T[keyof T]][] {
-  return Object.entries(obj) as [keyof T, T[keyof T]][];
-}
-export function objectKeys<T extends object>(obj: T): (keyof T)[] {
-  return Object.keys(obj) as (keyof T)[];
-}
-
-export function getDeep<T extends object, K extends Paths<T> & string>(
-  obj: T,
-  path: K,
-): Get<T, K> {
-  const paths = path.split(".");
-  let value: any = obj;
-  for (const key of paths) {
-    if (obj == null) return undefined as Get<T, K>;
-    value = value[key];
-  }
-  return value;
-}
-export function setDeep<T extends object, K extends Paths<T> & string>(
-  obj: T,
-  path: K,
-  newValue: Get<T, K>,
-): void {
-  const paths = path.split(".");
-  let value: any = obj;
-  for (let i = 0; i < paths.length - 1; ++i) {
-    if (obj == null || typeof obj !== "object") return;
-    const key = paths[i];
-    value = value[key];
-  }
-  if (obj == null || typeof obj !== "object") return;
-  value[paths.at(-1)!] = newValue;
-}
-
 export const getInitialGlyph = (): GlyphData => ({
   top: {
     left: {
@@ -261,10 +224,13 @@ export function invertWordHash(wordHash: string): GlyphData[] {
   return glyphHashes.map(invertGlyphHash);
 }
 
-export function hashWord(word: GlyphWord, force?: boolean): string {
-  if (!force && word.hash) return word.hash;
+export function hashWord(
+  word: GlyphWord | GlyphData[],
+  force?: boolean,
+): string {
+  if (!force && "hash" in word) return word.hash;
   let hash = "";
-  for (const glyph of word.glyphs) {
+  for (const glyph of Array.isArray(word) ? word : word.glyphs) {
     const glyphHash = hashGlyph(glyph, undefined);
     hash += `${hash ? "+" : ""}g=${glyphHash}`;
   }
@@ -391,20 +357,23 @@ export function applyGlyphSideHalf(
 export function displayDef(def: Candidate): string {
   return `${def.def}${"".padEnd(def.uncertainty, "?")}`;
 }
-
-export function toRouteLocation(to: RouteLocationRaw) {
-  return to;
+export function parseDefinition(input: string): Candidate | undefined {
+  const [inputVal, uncertainty] = input.split(/(?<!\?)(?=\?+$)/);
+  if (!inputVal.length) return;
+  return {
+    def: inputVal,
+    uncertainty: uncertainty?.length ?? 0,
+    category: undefined,
+  };
 }
-
 export const Color = {
   gray: "var(--gray)",
   stone: "var(--stone)",
   sand: "var(--sand)",
-  red: "var(--red)",
+  brown: "var(--brown)",
+  choco: "var(--choco)",
   orange: "var(--orange)",
   yellow: "var(--yellow)",
-  choco: "var(--choco)",
-  brown: "var(--brown)",
   camo: "var(--camo)",
   jungle: "var(--jungle)",
   lime: "var(--lime)",
@@ -416,11 +385,90 @@ export const Color = {
   violet: "var(--violet)",
   purple: "var(--purple)",
   pink: "var(--pink)",
+  red: "var(--red)",
 } as const;
 
 export type Color = keyof typeof Color;
 
-export const colorOptions = objectKeys(Color).map((value) => ({
-  title: capitalize(value),
-  value,
-}));
+export const colorOptions = objectKeys(Color)
+  .toReversed()
+  .map((value) => ({
+    title: capitalize(value),
+    value,
+  }));
+
+// #region helper utils
+
+export function toRouteLocation(to: RouteLocationRaw) {
+  return to;
+}
+
+export function objectEntries<T extends object>(
+  obj: T,
+): [keyof T, T[keyof T]][] {
+  return Object.entries(obj) as [keyof T, T[keyof T]][];
+}
+export function objectKeys<T extends object>(obj: T): (keyof T)[] {
+  return Object.keys(obj) as (keyof T)[];
+}
+
+export function getDeep<T extends object, K extends Paths<T> & string>(
+  obj: T,
+  path: K,
+): Get<T, K> {
+  const paths = path.split(".");
+  let value: any = obj;
+  for (const key of paths) {
+    if (obj == null) return undefined as Get<T, K>;
+    value = value[key];
+  }
+  return value;
+}
+export function setDeep<T extends object, K extends Paths<T> & string>(
+  obj: T,
+  path: K,
+  newValue: Get<T, K>,
+): void {
+  const paths = path.split(".");
+  let value: any = obj;
+  for (let i = 0; i < paths.length - 1; ++i) {
+    if (obj == null || typeof obj !== "object") return;
+    const key = paths[i];
+    value = value[key];
+  }
+  if (obj == null || typeof obj !== "object") return;
+  value[paths.at(-1)!] = newValue;
+}
+
+export const zIgnore = Symbol("zIgnore");
+export type zIgnore = typeof zIgnore;
+export function filterMap<T, Y>(
+  arr: T[],
+  iteratee: (
+    value: NoInfer<T>,
+    index: number,
+    arr: NoInfer<T>[],
+  ) => typeof zIgnore | Y,
+): Y[] {
+  const newArr: Y[] = [];
+  for (let i = 0; i < arr.length; ++i) {
+    const result = iteratee(arr[i], i, arr);
+    if (result !== zIgnore) {
+      newArr.push(result);
+    }
+  }
+  return newArr;
+}
+export function* iteratorFilterMap<T, Y>(
+  iter: Iterable<T>,
+  iteratee: (value: NoInfer<T>, index: number) => typeof zIgnore | Y,
+): Generator<Y, void, unknown> {
+  let i = 0;
+  for (const val of iter) {
+    const result = iteratee(val, i++);
+    if (result !== zIgnore) {
+      yield result;
+    }
+  }
+}
+// #endregion helper utils

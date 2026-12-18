@@ -1,32 +1,45 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="Single extends boolean = false">
 import { computed, ref } from "vue";
 import { db } from "../../db";
 import { useLiveQuery } from "../../queries/dexieVue";
 const props = withDefaults(
   defineProps<{
     table: "phrases" | "words";
+    property?: "categories" | "defs_category";
     label?: string;
+    single?: Single;
+    extraCategories?: string[];
   }>(),
-  { label: "Categories" },
+  { label: "Categories", property: "categories" },
 );
-const value = defineModel<string[]>({ required: true });
+const value = defineModel<Single extends true ? string | null : string[]>({
+  required: true,
+});
 const { data: categories, isLoading: categoriesLoading } = useLiveQuery({
-  args: () => props.table,
-  query: (table) =>
-    db[table].orderBy("categories").uniqueKeys((value) => value as string[]),
+  args: () => ({ table: props.table, orderBy: props.property }),
+  query: ({ table, orderBy }) =>
+    db[table].orderBy(orderBy).uniqueKeys((value) => value as string[]),
   defaultValue: [],
+});
+const allCategories = computed(() => {
+  if (props.extraCategories?.length) {
+    return Array.from(
+      new Set(props.extraCategories).union(new Set(categories.value)),
+    ).sort();
+  }
+  return categories.value;
 });
 const categorySearch = ref("");
 const extantCategories = computed(
-  () => new Set(categories.value.map((cat) => cat.toLowerCase())),
+  () => new Set(allCategories.value.map((cat) => cat.toLowerCase())),
 );
 const categoryItems = computed(() => {
-  if (!categorySearch.value) return categories.value;
+  if (!categorySearch.value) return allCategories.value;
   const lowerSearch = categorySearch.value.toLowerCase();
   if (extantCategories.value.has(lowerSearch)) {
-    return categories.value;
+    return allCategories.value;
   }
-  return categories.value.concat(categorySearch.value);
+  return allCategories.value.concat(categorySearch.value);
 });
 </script>
 <style lang="css" scoped></style>
@@ -34,7 +47,7 @@ const categoryItems = computed(() => {
   <VAutocomplete
     :label="label"
     :items="categoryItems"
-    multiple
+    :multiple="!props.single"
     v-model:search="categorySearch"
     :loading="categoriesLoading"
     autoSelectFirst
@@ -46,6 +59,7 @@ const categoryItems = computed(() => {
     closableChips
     density="compact"
     autocomplete="off"
+    :clearable="props.single"
   >
     <template #item="{ props, item }">
       <VListItem

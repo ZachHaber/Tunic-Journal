@@ -6,15 +6,22 @@ import * as directives from "vuetify/directives";
 export const vuetify = createVuetify({
   components,
   directives,
-  // theme: {
-  //   themes: {
-  //     dark: {
-  //       dark: true,
-  //       colors: {
-  //         // primary: colors.purple.base,
-  //         // secondary: colors.blue.darken4,
-  //       },
-  //     },
-  //   },
-  // },
+  theme: {
+    themes: {
+      // dark: {
+      //   dark: true,
+      //   colors: {
+      //     // primary: colors.purple.base,
+      //     // secondary: colors.blue.darken4,
+      //   },
+      // },
+      light: {
+        dark: false,
+        colors: {
+          // surface: "rgb(233, 236, 239)",
+          background: "rgb(241, 243, 245)",
+        },
+      },
+    },
+  },
 });

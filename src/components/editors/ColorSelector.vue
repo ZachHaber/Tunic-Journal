@@ -16,9 +16,11 @@ const referenceGlyph = computed(() => {
   return [glyph];
 });
 </script>
-
-<script setup lang="ts"></script>
-<style lang="css" scoped></style>
+<style lang="css" scoped>
+.v-list-item :deep(.v-list-item-title) {
+  font-weight: 600;
+}
+</style>
 <template>
   <VAutocomplete
     clearable
