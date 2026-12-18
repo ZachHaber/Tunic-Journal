@@ -345,6 +345,9 @@ const getChipProps = (index: number) => {
             :color="item.word.color"
           />
         </template>
+        <template #subtitle v-if="item.category">
+          {{ item.category }}
+        </template>
       </VListItem>
     </template>
   </VAutocomplete>

@@ -16,6 +16,7 @@ import {
   Color,
   displayDef,
   filterMap,
+  getColor,
   getInitialGlyph,
   hashWord,
   iteratorFilterMap,
@@ -45,10 +46,24 @@ const wordData = ref(
 );
 const wordList = ref<
   ({ id: number; originalId: number; hash: string } & (
-    | { type: "glyph"; translations: Record<number, string | null> }
+    | {
+        type: "glyph";
+        data: {
+          color: Color | undefined;
+          translations: Record<number, string | null>;
+        };
+      }
     | { type: "text"; data: TextWord }
   ))[]
->([{ id: -1, originalId: -1, type: "glyph", hash: "", translations: {} }]);
+>([
+  {
+    id: -1,
+    originalId: -1,
+    type: "glyph",
+    hash: "",
+    data: { color: undefined, translations: {} },
+  },
+]);
 const wordIdsInUse = computed(
   () =>
     new Set(
@@ -113,7 +128,7 @@ const translations = computed(() =>
     const word = words.value[wordIndex] as GlyphWord;
     if (!isPhrase) return undefined;
     const def = word.defs.find(
-      (def) => def.def === entry.translations[entry.id],
+      (def) => def.def === entry.data.translations[entry.id],
     );
     return def ? displayDef(def) : undefined;
   }),
@@ -123,6 +138,18 @@ const translations = computed(() =>
 const pages = ref<number[]>([]);
 const context = ref<string | undefined>(undefined);
 const categories = ref<string[]>([]);
+const colorPersistenceOptions = ["Phrase", "Word"] as const;
+const colorPersistenceBase =
+  ref<(typeof colorPersistenceOptions)[number]>("Phrase");
+const colorPersistence = computed({
+  get(): (typeof colorPersistenceOptions)[number] {
+    if (isPhrase.value) return colorPersistenceBase.value;
+    return "Word";
+  },
+  set(value) {
+    colorPersistenceBase.value = value;
+  },
+});
 
 function getNextId(): number {
   return Math.min(...wordList.value.map((word) => word.originalId), 0) - 1;
@@ -202,14 +229,25 @@ function addWord(type: WordType) {
       originalId: word.id,
       hash: word.hash,
       type: "glyph",
-      translations: {},
+      data: {
+        color: undefined,
+        translations: {},
+      },
     };
     wordData.value.set(word.id, word);
   }
   wordList.value.splice(wordIndex + 1, 0, listEntry);
   wordEditIndex.value = wordIndex + 1;
 }
-function reset() {
+async function reset() {
+  const result = await toast.prompt({
+    title: "Are you sure?",
+    answers: {
+      Yes: true,
+      No: false,
+    },
+  });
+  if (!result) return;
   wordEditIndex.value = 0;
   const word = getInitialWord("glyph");
   wordData.value.clear();
@@ -220,7 +258,10 @@ function reset() {
       hash: word.hash,
       id: word.id,
       originalId: word.id,
-      translations: {},
+      data: {
+        color: undefined,
+        translations: {},
+      },
     },
   ];
 
@@ -255,9 +296,12 @@ function replaceWordByDef(overrideValue: CandidatePlus) {
     ...entry,
     hash: overrideValue.word.hash,
     id: overrideValue.word.id,
-    translations: {
-      ...entry.translations,
-      [overrideValue.word.id]: overrideValue.def,
+    data: {
+      ...entry.data,
+      translations: {
+        ...entry.data.translations,
+        [overrideValue.word.id]: overrideValue.def,
+      },
     },
   };
 }
@@ -268,12 +312,13 @@ function removeDefinition({ defs, removedDefs }: RemovedDefsEvent) {
   let wordListChanged = false;
   const updatedWordList = wordList.value.map((entry) => {
     if (entry.type === "text" || entry.id !== word.id) return entry;
-    if (!removedSet.has(entry.translations[word.id] as string)) return entry;
+    if (!removedSet.has(entry.data.translations[word.id] as string))
+      return entry;
     wordListChanged = true;
     return {
       ...entry,
       translations: {
-        ...entry.translations,
+        ...entry.data.translations,
         [word.id]: null,
       },
     };
@@ -292,12 +337,12 @@ function updateDefinition(value: UpdateDefsEvent) {
   let wordListChanged = false;
   const updatedWordList = wordList.value.map((entry) => {
     if (entry.type === "text" || entry.id !== word.id) return entry;
-    if (entry.translations[word.id] !== oldDef.def) return entry;
+    if (entry.data.translations[word.id] !== oldDef.def) return entry;
     wordListChanged = true;
     return {
       ...entry,
       translations: {
-        ...entry.translations,
+        ...entry.data.translations,
         [word.id]: value.def.def,
       },
     };
@@ -332,10 +377,12 @@ async function deleteWord() {
     }
     shared.id = newSharedId;
     if (shared.type === "glyph") {
-      if (shared.translations[id] !== shared.translations[newSharedId]) {
-        shared.translations[newSharedId] = shared.translations[id];
+      if (
+        shared.data.translations[id] !== shared.data.translations[newSharedId]
+      ) {
+        shared.data.translations[newSharedId] = shared.data.translations[id];
       }
-      delete shared.translations[id];
+      delete shared.data.translations[id];
     }
   }
   wordData.value.delete(entry.originalId);
@@ -347,7 +394,10 @@ async function deleteWord() {
       originalId: word.id,
       type: "glyph",
       hash: word.hash,
-      translations: {},
+      data: {
+        color: undefined,
+        translations: {},
+      },
     };
     wordData.value.set(word.id, word);
   } else {
@@ -411,8 +461,12 @@ function getEditWordReference(): {
 }
 
 function onColorChange(color: Color | undefined) {
-  const { key, word } = getEditWordReference();
-  wordData.value.set(key, { ...word, color: color || undefined });
+  const { key, word, editIndex } = getEditWordReference();
+  if (colorPersistence.value === "Phrase") {
+    wordList.value[editIndex].data.color = color;
+  } else {
+    wordData.value.set(key, { ...word, color: color || undefined });
+  }
 }
 function onContextChange(context: string | undefined) {
   const { key, word } = getEditWordReference();
@@ -469,11 +523,16 @@ async function submit() {
         // then it is likely something that wasn't cleaned up previously!
         // or something else went wrong
         // but it definitely shouldn't be part of the phrase's translation!
-        const translation = entry.translations[word.id];
+        const translation = entry.data.translations[word.id];
         const def = translation
           ? word.defs.find((def) => def.def === translation)
           : null;
         return def?.def || "";
+      })
+    : [];
+  const colorsList = isPhrase
+    ? list.map((entry) => {
+        return entry.data.color;
       })
     : [];
 
@@ -618,6 +677,7 @@ async function submit() {
         categories: [],
         translation,
         translations: translationList,
+        colors: colorsList,
       });
       toast.success(`Saved ${isPhrase.value ? "Phrase" : "Word"}!`);
       reset();
@@ -667,6 +727,41 @@ function convertToPhrase() {
     }
   }
 }
+function duplicateWord() {
+  if (!isPhrase.value) return;
+  const entry = wordList.value[wordEditIndex.value];
+  if (entry.type === "text") {
+    const id = getNextId();
+    wordList.value.push({
+      id,
+      originalId: id,
+      data: { ...entry.data },
+      type: entry.type,
+      hash: "",
+    });
+    return;
+  }
+  const { word } = getEditWordReference();
+  const id = getNextId();
+  wordList.value.push({
+    id: word.id,
+    originalId: id,
+    type: entry.type,
+    data: structuredClone(deepToRaw(entry.data)),
+    hash: entry.hash,
+  });
+  wordData.value.set(id, {
+    glyphs: structuredClone(deepToRaw(word.glyphs)),
+    hash: word.hash,
+    categories: [],
+    defs: [],
+    id,
+    pages: [],
+    type: "glyph",
+    color: undefined,
+    context: undefined,
+  });
+}
 </script>
 <style scoped>
 .title {
@@ -715,6 +810,14 @@ function convertToPhrase() {
 .textarea :deep(textarea) {
   field-sizing: content;
   resize: none;
+}
+.color-pickers {
+  display: flex;
+}
+.color-persistence {
+  flex-basis: 130px;
+  flex-grow: 0;
+  flex-shrink: 0;
 }
 </style>
 <template>
@@ -772,6 +875,13 @@ function convertToPhrase() {
             :disabled="wordEditIndex === words.length - 1"
             ><VIcon>mdi-arrow-right</VIcon></VBtn
           >
+          <VBtn
+            density="compact"
+            icon
+            title="Duplicate current word"
+            @click="duplicateWord"
+            ><VIcon>mdi-content-duplicate</VIcon></VBtn
+          >
         </template>
       </VCardActions>
       <div class="word">
@@ -781,7 +891,7 @@ function convertToPhrase() {
               :wordId="word.id"
               :modelValue="word.defs"
               @update:modelValue="updateDefinitions"
-              v-model:translation="listEntry.translations[word.id]"
+              v-model:translation="listEntry.data.translations[word.id]"
               @replaceWord="replaceWordByDef"
               :wordsByHash="wordsByHash"
               @update="updateDefinition"
@@ -794,10 +904,25 @@ function convertToPhrase() {
               @update:modelValue="onWordCategoriesChanged"
               table="words"
             />
-            <ColorSelector
-              :modelValue="word.color"
-              @update:modelValue="onColorChange"
-            />
+            <div class="color-pickers">
+              <VSelect
+                v-if="isPhrase"
+                class="color-persistence"
+                label="Color Level"
+                :items="colorPersistenceOptions"
+                v-model="colorPersistence"
+                hideDetails
+                density="compact"
+              ></VSelect>
+              <ColorSelector
+                :modelValue="
+                  colorPersistence === 'Word'
+                    ? word.color
+                    : listEntry.data.color
+                "
+                @update:modelValue="onColorChange"
+              />
+            </div>
             <PageSelect
               v-if="!isPhrase"
               :modelValue="word.pages"
@@ -854,7 +979,9 @@ function convertToPhrase() {
                   "
                   :centerLine="centerline"
                   readonly
-                  :color="word.color && Color[word.color]"
+                  :color="
+                    getColor(wordList[wordIndex].data.color || word.color)
+                  "
                 />
               </div>
             </VCardText>

@@ -24,5 +24,6 @@ app
     iconEnabled: false,
     position: "center-center",
     enableHtmlInterpretation: false,
+    withBackdrop: true,
   })
   .mount("#app");

@@ -89,6 +89,10 @@ export interface Phrase {
    */
   translations: string[];
   /**
+   * The colors for the words in the phrase
+   */
+  colors: (Color | undefined)[];
+  /**
    * The full translation put together with "___" in place of any words without a translation at all
    */
   translation: string;

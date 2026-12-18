@@ -396,7 +396,10 @@ export const colorOptions = objectKeys(Color)
     title: capitalize(value),
     value,
   }));
-
+export function getColor(color: Color | undefined | null): string | undefined {
+  if (color == null) return undefined;
+  return Color[color];
+}
 // #region helper utils
 
 export function toRouteLocation(to: RouteLocationRaw) {
