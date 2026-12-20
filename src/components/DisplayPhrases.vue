@@ -38,7 +38,7 @@ const { data: phrases } = useLiveQuery({
   defaultValue: [],
 });
 
-type GroupBy = "category" | "createdDate";
+type GroupBy = "category" | "createdDate" | "categories";
 const groupBys = useStorage<{ dir: SortDir; value: GroupBy }[]>(
   "tj/phrases/groupBy",
   [],
@@ -49,7 +49,8 @@ type OrderBy =
   | "translation"
   | "id"
   | "createdDate"
-  | "updatedDate";
+  | "updatedDate"
+  | "wordIds.length";
 const orderBys = useStorage<{ dir: SortDir; value: OrderBy }[]>(
   "tj/phrases/orderBy",
   [{ value: "translation", dir: "asc" }],
@@ -65,7 +66,9 @@ const orderByOptions: { value: OrderBy; title: string }[] = [
   { value: "id", title: "Creation Order" },
   { value: "createdDate", title: "Created Date" },
   { value: "updatedDate", title: "Updated Date" },
+  { value: "wordIds.length", title: "Length" },
 ];
+
 const finalOrderBy = computed(() => {
   if (!orderBys.value.find((order) => order.value === "translation")) {
     return orderBys.value.concat({ value: "translation", dir: "asc" });
@@ -75,13 +78,14 @@ const finalOrderBy = computed(() => {
 
 type SeparatedPhrase = FullPhrase & {
   category?: string;
+  page?: number;
 };
 const separatedData = computed(() => {
+  const isGroupByCategory = groupBys.value.find(
+    (group) => group.value === "category",
+  );
   return phrases.value.flatMap<SeparatedPhrase>((phrase) => {
-    if (
-      groupBys.value.find((group) => group.value === "category") &&
-      phrase.categories.length
-    ) {
+    if (isGroupByCategory && phrase.categories.length) {
       return phrase.categories.map((category) => {
         return {
           ...phrase,
@@ -157,7 +161,16 @@ const displays = computed(() => {
   return display;
 });
 </script>
-<style lang="css" scoped></style>
+<style lang="css" scoped>
+.header {
+  margin-left: calc(var(--size-2) * (var(--level) + 1));
+}
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-3);
+}
+</style>
 <template>
   <div>
     <div class="controls">

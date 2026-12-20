@@ -35,7 +35,8 @@ type OrderBy =
   | "def.def"
   | "id"
   | "updatedDate"
-  | "createdDate";
+  | "createdDate"
+  | "glyphs.length";
 const orderBys = useStorage<{ dir: SortDir; value: OrderBy }[]>(
   "tj/words/orderBy",
   [{ value: "def.def", dir: "asc" }],
@@ -53,6 +54,7 @@ const orderByOptions: { value: OrderBy; title: string }[] = [
   { value: "id", title: "Creation Order" },
   { value: "createdDate", title: "Created Date" },
   { value: "updatedDate", title: "Updated Date" },
+  { value: "glyphs.length", title: "Length" },
 ];
 const finalOrderBy = computed(() => {
   if (!orderBys.value.find((order) => order.value === "def.def")) {
@@ -183,6 +185,9 @@ const centerline = ref(true);
 .word {
   cursor: pointer;
 }
+:deep(.tooltip):has(.WordCardDisplay) {
+  padding: 0;
+}
 </style>
 <template>
   <div>
@@ -214,7 +219,7 @@ const centerline = ref(true);
             v-for="word of display.data"
             :key="`${word.id}${word.displayDefs.map((def) => def.def).join('|')}`"
           >
-            <VTooltip>
+            <VTooltip contentClass="tooltip" :eager="false">
               <template #activator="{ props }">
                 <VCard
                   v-bind="props"
