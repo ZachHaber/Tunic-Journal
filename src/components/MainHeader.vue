@@ -2,6 +2,12 @@
 import { computed } from "vue";
 import Glyphs from "./editors/Glyphs.vue";
 import { invertWordHash } from "../utils";
+import type { RouteLocationRaw } from "vue-router";
+
+const { title = "Journal", logoTo = "/" } = defineProps<{
+  title?: string;
+  logoTo?: RouteLocationRaw;
+}>();
 
 const titleGlyph = computed(() => {
   const wordHash =
@@ -18,19 +24,19 @@ const titleGlyph = computed(() => {
   width: fit-content;
   gap: var(--size-2);
   color: var(--text-1);
-  font-family: Georgia, "Times New Roman", Times, serif;
+  font-family: var(--fancy-font);
 }
 </style>
 <template>
   <VAppBar theme="dark">
     <template #title>
-      <RouterLink to="/" class="logo">
+      <RouterLink :to="logoTo" class="logo">
         <Glyphs
           :modelValue="titleGlyph"
           centerLine
           :width="22"
           readonly
-          text="TUNIC Journal"
+          :text="`TUNIC ${title}`"
       /></RouterLink>
     </template>
     <VTextField placeholder="Search" :appendIcon="'mdi-magnify'"></VTextField>

@@ -16,11 +16,20 @@ const shiftedBy = ref(0);
 function shift(direction: "left" | "right", half: "top" | "bottom") {
   if (!glyphs.value.length) return;
   const updatedGlyphs = glyphs.value.slice();
-  if (direction === "left") {
-    const originalShiftedBy = shiftedBy.value;
-    if (half === "bottom") {
-      shiftedBy.value -= 1;
+  const directionSign = direction === "left" ? -1 : 1;
+  const originalShiftedBy = shiftedBy.value;
+  if (half === "bottom") {
+    const onlyCircles = updatedGlyphs.every(
+      (section) =>
+        section.hash.includes("b-c:c") || !section.hash.includes("b-"),
+    );
+    if (onlyCircles) {
+      shiftedBy.value = 2 * directionSign;
+    } else {
+      shiftedBy.value += 1 * directionSign;
     }
+  }
+  if (direction === "left") {
     let carryover = getInitialGlyph();
     for (let i = updatedGlyphs.length - 1; i >= 0; --i) {
       const glyph = updatedGlyphs[i];
@@ -65,9 +74,6 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
       return;
     }
   } else {
-    if (half === "bottom") {
-      shiftedBy.value += 1;
-    }
     let carryover = getInitialGlyph();
     for (let i = 0; i < updatedGlyphs.length; ++i) {
       const glyph = updatedGlyphs[i];

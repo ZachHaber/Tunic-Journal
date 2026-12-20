@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, toRaw } from "vue";
+import { useRouter } from "vue-router";
 import { deepToRaw } from "vuetify/lib/util/helpers.mjs";
 import { db } from "../db.ts";
 import { toast } from "../helpers.ts";
@@ -16,23 +17,23 @@ import {
   Color,
   displayDef,
   filterMap,
-  getColor,
-  getInitialGlyph,
   hashWord,
   iteratorFilterMap,
   zIgnore,
 } from "../utils.ts";
 import CategorySelect from "./editors/CategorySelect.vue";
 import ColorSelector from "./editors/ColorSelector.vue";
-import FormWord from "./editors/FormWord.vue";
-import Glyphs from "./editors/Glyphs.vue";
-import PageSelect from "./editors/PageSelect.vue";
 import type {
   CandidatePlus,
   RemovedDefsEvent,
   UpdateDefsEvent,
 } from "./editors/DefinitionSelect.vue";
 import DefinitionSelect from "./editors/DefinitionSelect.vue";
+import DisplayPhrase from "./editors/DisplayPhrase.vue";
+import FormWord from "./editors/FormWord.vue";
+import PageSelect from "./editors/PageSelect.vue";
+
+const router = useRouter();
 
 const centerline = ref(true);
 const wordEditIndex = ref(0);
@@ -121,6 +122,7 @@ const words = computed(() =>
     return byHash ?? wordData.value.get(word.originalId)!;
   }),
 );
+const colors = computed(() => wordList.value.map((entry) => entry.data.color));
 const translations = computed(() =>
   wordList.value.map((entry, wordIndex) => {
     if (!isPhrase.value) return undefined;
@@ -159,22 +161,27 @@ function getInitialWord<T extends WordType>(
   id?: number,
 ): Word & { type: T } {
   id ??= getNextId();
+  const similar = {
+    id,
+    createdDate: new Date().toISOString(),
+    updatedDate: new Date().toISOString(),
+  } satisfies Partial<Word>;
   switch (type) {
     case "glyph":
       return {
-        id,
-        glyphs: [],
-        defs: [],
         hash: "",
+        ...similar,
+        defs: [],
         context: "",
         pages: [],
         categories: [],
         type,
+        glyphs: [],
       } as Word & { type: "glyph" & T };
     case "text":
       return {
-        id,
         text: "",
+        ...similar,
         type: "text",
       } as Word & { type: "text" & T };
     default:
@@ -239,15 +246,20 @@ function addWord(type: WordType) {
   wordList.value.splice(wordIndex + 1, 0, listEntry);
   wordEditIndex.value = wordIndex + 1;
 }
-async function reset() {
-  const result = await toast.prompt({
-    title: "Are you sure?",
-    answers: {
-      Yes: true,
-      No: false,
-    },
-  });
-  if (!result) return;
+async function reset({
+  phrase = false,
+  prompt,
+}: { phrase?: boolean; prompt?: boolean } = {}) {
+  if (prompt) {
+    const result = await toast.prompt({
+      title: "Are you sure?",
+      answers: {
+        Yes: true,
+        No: false,
+      },
+    });
+    if (!result) return;
+  }
   wordEditIndex.value = 0;
   const word = getInitialWord("glyph");
   wordData.value.clear();
@@ -265,7 +277,7 @@ async function reset() {
     },
   ];
 
-  isPhrase.value = false;
+  isPhrase.value = phrase;
   pages.value = [];
   context.value = "";
   categories.value = [];
@@ -273,7 +285,6 @@ async function reset() {
 
 function updateDefinitions(value: Candidate[]) {
   const { key, word } = getEditWordReference();
-  console.log(value, key, word);
   // const prevTranslations = word.defs.
   wordData.value.set(key, { ...word, defs: value });
   // const sharedEntries = wordList.value.filter(entry=>entry.id===word.id);
@@ -573,7 +584,7 @@ async function submit() {
       );
     }
     // Direct update - the user selected this and knows this is the one
-    return word;
+    return { ...word, updatedDate: new Date().toISOString() };
     // // This is either a new word that turns out to be an existing one
     // // Or an existing one that was modified into a new word without re-linking to the
     // // correct other existing word
@@ -617,6 +628,7 @@ async function submit() {
     wordByHash.set(word.hash, word);
   }
   try {
+    let navId: number = 0;
     await db.transaction("rw", [db.phrases, db.words], async (trans) => {
       const wordsToAddBase = [
         // Split out the glyphs from the text values
@@ -647,41 +659,58 @@ async function submit() {
           },
         ]),
       );
-      if (!isPhrase.value) {
-        // Only need to add the single word!
-        // It's not a full phrase - that consists of more than 1 word!
-        return;
+      navId = result[0];
+      if (isPhrase.value) {
+        // Only need to save the phrase if its actually a phrase!
+        const wordIds = list.map((word) => {
+          if (word.id > 0) return word.id;
+          const newId = addedWords.get(
+            word.type === "glyph" ? word.hash : word.id,
+          )?.id;
+          if (!newId) {
+            console.info(word);
+            throw TypeError(
+              `${word.type === "glyph" ? word.hash : word.data.text} missing its official id!`,
+            );
+          }
+          return newId;
+        });
+        const translation = translationList
+          .map((text) => text || "___")
+          .join(" ");
+        navId = await db.phrases.add({
+          wordIds,
+          wordHashes: Array.from(wordByHash.keys()),
+          pages: toRaw(pages.value),
+          centerline: centerline.value,
+          context: context.value?.trim() || undefined,
+          categories: [],
+          translation,
+          translations: translationList,
+          colors: colorsList,
+          createdDate: new Date().toISOString(),
+          updatedDate: new Date().toISOString(),
+        });
       }
-      const wordIds = list.map((word) => {
-        if (word.id > 0) return word.id;
-        const newId = addedWords.get(
-          word.type === "glyph" ? word.hash : word.id,
-        )?.id;
-        if (!newId) {
-          console.info(word);
-          throw TypeError(
-            `${word.type === "glyph" ? word.hash : word.data.text} missing its official id!`,
-          );
-        }
-        return newId;
-      });
-      const translation = translationList
-        .map((text) => text || "___")
-        .join(" ");
-      await db.phrases.add({
-        wordIds,
-        wordHashes: Array.from(wordByHash.keys()),
-        pages: toRaw(pages.value),
-        centerline: centerline.value,
-        context: context.value?.trim() || undefined,
-        categories: [],
-        translation,
-        translations: translationList,
-        colors: colorsList,
-      });
-      toast.success(`Saved ${isPhrase.value ? "Phrase" : "Word"}!`);
-      reset();
     });
+    const wasPhrase = isPhrase.value;
+    const promptResult = await toast.prompt({
+      title: `Saved ${isPhrase.value ? "Phrase" : "Word"}! Create Another?`,
+      answers: {
+        Yes: true,
+        No: false,
+      },
+    });
+    reset({
+      prompt: false,
+      phrase: wasPhrase,
+    });
+    if (promptResult) {
+      if (isPhrase.value) {
+      } else {
+        router.push({ name: "View Word", params: { id: navId } });
+      }
+    }
   } catch (error) {
     console.error(error);
     toast.error("Failed to saved submission");
@@ -703,7 +732,7 @@ function convertToPhrase() {
       const original = extantWordsByHash.value.get(entry.hash);
       if (!original) return;
       word.context = original.context;
-      word.pages = original.pages;
+      word.pages = original.pages.slice();
       pages.value = [];
       context.value = undefined;
     } else {
@@ -722,8 +751,14 @@ function convertToPhrase() {
     } else {
       const original = extantWordsByHash.value.get(entry.hash);
       if (!original) return;
-      word.context = original.context;
-      word.pages = original.pages;
+      if (word.context !== original.context) {
+        context.value = word.context;
+        word.context = original.context;
+      }
+      if (word.pages.join(",") !== original.pages.join(",")) {
+        pages.value = word.pages.slice();
+        word.pages = original.pages.slice();
+      }
     }
   }
 }
@@ -753,13 +788,18 @@ function duplicateWord() {
   wordData.value.set(id, {
     glyphs: structuredClone(deepToRaw(word.glyphs)),
     hash: word.hash,
+    // TODO: check if this should be duplicated with the word?
+    color: word.color,
+    // TODO: check if this should be duplicated with the word?
     categories: [],
+    // TODO: check if this should be duplicated with the word?
     defs: [],
     id,
     pages: [],
     type: "glyph",
-    color: undefined,
     context: undefined,
+    createdDate: new Date().toISOString(),
+    updatedDate: new Date().toISOString(),
   });
 }
 </script>
@@ -827,6 +867,11 @@ function duplicateWord() {
       <VSpacer />
       <VBtn @click="reset()">Reset</VBtn>
       <VSpacer />
+      <VBtn
+        @click="convertToPhrase()"
+        v-if="isPhrase && words.length === 1 && words[0].type === 'glyph'"
+        >Convert to Word</VBtn
+      >
     </VCardTitle>
     <VCardText>
       <VCheckbox
@@ -952,56 +997,19 @@ function duplicateWord() {
         </template>
       </div>
       <br />
-      <div class="phrase">
-        <template v-for="(word, wordIndex) of words" :key="wordIndex">
-          <VCard class="word" :class="{ active: wordIndex === wordEditIndex }">
-            <VCardText v-if="word.type === 'glyph'">
-              <div>
-                <span
-                  v-if="translations[wordIndex]"
-                  class="text glyph-translation"
-                  >{{ translations[wordIndex] }}</span
-                >
-                <template
-                  v-else
-                  v-for="(def, index) of word.defs"
-                  :key="def.def"
-                  ><span class="text glyph-translation">{{
-                    displayDef(def)
-                  }}</span
-                  >{{ index !== word.defs.length - 1 ? "/" : "" }}</template
-                >
-              </div>
-              <div
-                class="glyphs"
-                :class="{ active: wordIndex === wordEditIndex }"
-                @click="wordEditIndex = wordIndex"
-              >
-                <Glyphs
-                  :modelValue="
-                    word.glyphs.length ? word.glyphs : [getInitialGlyph()]
-                  "
-                  :centerLine="centerline"
-                  readonly
-                  :color="
-                    getColor(wordList[wordIndex].data.color || word.color)
-                  "
-                />
-              </div>
-            </VCardText>
-            <VCardText
-              class="word-text text"
-              :class="{
-                active: wordIndex === wordEditIndex,
-              }"
-              :style="{ color: word.color ? Color[word.color] : undefined }"
-              v-else
-              @click="wordEditIndex = wordIndex"
-              >{{ word.text }}</VCardText
-            >
-          </VCard>
-        </template>
-      </div>
+      <DisplayPhrase
+        :activeIndex="wordEditIndex"
+        :centerline
+        :colors
+        :translations
+        showPossibleTranslations
+        :words
+        @clickWord="
+          ($event) => {
+            wordEditIndex = $event.index;
+          }
+        "
+      />
     </VCardText>
     <VCardActions>
       <VBtn

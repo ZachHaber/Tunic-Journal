@@ -89,7 +89,24 @@ db.use({
     };
   },
 });
-db.version(1).stores({
-  phrases: `++id,*wordIds,*pages,context,*categories,*wordHashes,*translations,translation`,
-  words: `++id,type,text,color,&hash,*pages,*categories,context,*defs_def,*defs_uncertainty,*defs_category,*glyphs_hash`,
-});
+db.version(2)
+  .stores({
+    phrases: `++id,*wordIds,*pages,context,*categories,*wordHashes,*translations,translation,createdDate,updatedDate`,
+    words: `++id,type,text,color,&hash,*pages,*categories,context,*defs_def,*defs_uncertainty,*defs_category,*glyphs_hash,createdDate,updatedDate`,
+  })
+  .upgrade(async (tx) => {
+    await tx
+      .table("phrases")
+      .toCollection()
+      .modify((phrase: Phrase) => {
+        phrase.createdDate ??= new Date().toISOString();
+        phrase.updatedDate ??= new Date().toISOString();
+      });
+    await tx
+      .table("words")
+      .toCollection()
+      .modify((word: DBWord) => {
+        word.createdDate ??= new Date().toISOString();
+        word.updatedDate ??= new Date().toISOString();
+      });
+  });

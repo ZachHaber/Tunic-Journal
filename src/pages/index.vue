@@ -29,10 +29,20 @@ import { toRouteLocation } from "../utils.ts";
       <VCard>
         <VCardTitle>Journal</VCardTitle>
         <VCardText class="subCards">
-          <VCard variant="tonal">
+          <VCard
+            variant="tonal"
+            :to="
+              toRouteLocation({ name: 'Journal', params: { type: 'phrases' } })
+            "
+          >
             <VCardTitle>Phrases</VCardTitle>
           </VCard>
-          <VCard variant="tonal">
+          <VCard
+            variant="tonal"
+            :to="
+              toRouteLocation({ name: 'Journal', params: { type: 'words' } })
+            "
+          >
             <VCardTitle>Dictionary</VCardTitle>
           </VCard>
           <VCard :to="toRouteLocation('/create')" variant="tonal">

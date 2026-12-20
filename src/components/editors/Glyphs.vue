@@ -129,7 +129,7 @@ const glyphs = computed(() => {
   }
   return model.value;
 });
-const numGlyphs = computed(() => glyphs.value.length);
+const numGlyphs = computed(() => Math.max(glyphs.value.length, 1));
 const viewPortWidth = computed(() => (numGlyphs.value || 1) * 100);
 const actualWidth = computed(() => (numGlyphs.value || 1) * props.width);
 type LineBase = {
@@ -633,7 +633,7 @@ svg {
     <g class="top">
       <template
         v-for="line of topLines"
-        :key="`${line.property}${line.subProp}`"
+        :key="`${line.glyphIndex}${line.property}${line.subProp}`"
       >
         <line
           v-if="!readonly"
@@ -678,7 +678,7 @@ svg {
     <g class="bottom">
       <template
         v-for="line of bottomLines"
-        :key="`${line.property}${line.subProp}`"
+        :key="`${line.glyphIndex}${line.property}${line.subProp}`"
       >
         <line
           v-if="!readonly"

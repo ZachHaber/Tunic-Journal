@@ -422,7 +422,7 @@ export function getDeep<T extends object, K extends Paths<T> & string>(
   const paths = path.split(".");
   let value: any = obj;
   for (const key of paths) {
-    if (obj == null) return undefined as Get<T, K>;
+    if (value == null) return undefined as Get<T, K>;
     value = value[key];
   }
   return value;
@@ -435,7 +435,7 @@ export function setDeep<T extends object, K extends Paths<T> & string>(
   const paths = path.split(".");
   let value: any = obj;
   for (let i = 0; i < paths.length - 1; ++i) {
-    if (obj == null || typeof obj !== "object") return;
+    if (value == null || typeof value !== "object") return;
     const key = paths[i];
     value = value[key];
   }

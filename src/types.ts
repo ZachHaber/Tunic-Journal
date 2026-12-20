@@ -31,12 +31,14 @@ export interface GlyphData extends Record<GlyphHalf, GlyphHalfData> {
   circle: boolean;
   hash: string;
 }
-export interface Candidate {
+export interface DefBase {
   def: string;
   /**
    * 0 is high, 1 is low, 2 is *very* low
    */
   uncertainty: number;
+}
+export interface Candidate extends DefBase {
   category?: string;
 }
 
@@ -50,12 +52,16 @@ export interface GlyphWord {
   type: "glyph";
   color?: Color;
   id: number;
+  createdDate: string;
+  updatedDate: string;
 }
 export interface TextWord {
   type: "text";
   color?: Color;
   text: string;
   id: number;
+  createdDate: string;
+  updatedDate: string;
 }
 export type Word = GlyphWord | TextWord;
 
@@ -96,4 +102,7 @@ export interface Phrase {
    * The full translation put together with "___" in place of any words without a translation at all
    */
   translation: string;
+  createdDate: string;
+  updatedDate: string;
 }
+export type SortDir = "asc" | "desc";

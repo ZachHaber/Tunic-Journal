@@ -18,9 +18,14 @@ import type {
   _ExtractParamParserType,
 } from 'vue-router/experimental'
 
+// Custom route params parsers
+type Param_type = _ExtractParamParserType<typeof import('./src/params/type.ts').parser>
+
 declare module 'vue-router' {
   interface TypesConfig {
-    _ParamParsers: {}
+    _ParamParsers: {
+      'type': { type: Param_type }
+    }
     RouteNamedMap: import('vue-router/auto-routes').RouteNamedMap
     _RouteFileInfoMap: import('vue-router/auto-routes')._RouteFileInfoMap
   }
@@ -43,6 +48,20 @@ declare module 'vue-router/auto-routes' {
       '/create',
       Record<never, never>,
       Record<never, never>,
+      | never
+    >,
+    'Journal': RouteRecordInfo<
+      'Journal',
+      '/journal/:type',
+      { 'type': Exclude<Param_type, unknown[] | null> },
+      { 'type': Exclude<Param_type, unknown[] | null> },
+      | never
+    >,
+    'View Word': RouteRecordInfo<
+      'View Word',
+      '/journal/words/:id',
+      { 'id': number },
+      { 'id': number },
       | never
     >,
   }
@@ -73,6 +92,22 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | never
+    }
+    'src/pages/journal/[type].vue': {
+      routes:
+        | 'Journal'
+      views:
+        | never
+      pathParamNames:
+        | 'type'
+    }
+    'src/pages/journal/words.[id].vue': {
+      routes:
+        | 'View Word'
+      views:
+        | never
+      pathParamNames:
+        | 'id'
     }
   }
 

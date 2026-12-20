@@ -37,6 +37,9 @@
   --sand: light-dark(var(--sand-6), var(--sand-5));
   --camo: light-dark(var(--camo-8), var(--camo-6));
   --jungle: light-dark(var(--jungle-10), var(--jungle-6));
+
+  --header-height: 64px;
+  --fancy-font: Georgia, "Times New Roman", Times, serif;
 }
 
 :where(html) {

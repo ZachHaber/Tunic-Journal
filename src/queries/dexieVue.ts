@@ -29,23 +29,10 @@ export type LiveQueryResult<T, TDefault extends T | undefined = undefined> = {
   error: Ref<unknown>;
 };
 
-// export function useObservable<T>(
-//   observable: MaybeRefOrGetter<InteropableObservable<T>>,
-// ): { data: Ref<NoInfer<T | undefined>> };
-// export function useObservable<T, TDefault extends T>(
-//   observable: MaybeRefOrGetter<InteropableObservable<T>>,
-//   defaultResult: TDefault,
-// ): NoInfer<T | TDefault>;
-// export function useObservable<T>(
-//   observableFactory: () => InteropableObservable<T>,
-// ): T | undefined;
-// export function useObservable<T, TDefault>(
-//   observableFactory: () => InteropableObservable<T>,
-//   defaultResult: TDefault,
-// ): T | TDefault;
 export function useObservable<T, TDefault extends T | undefined = undefined>(
   observableFactory: MaybeRefOrGetter<InteropableObservable<T>>,
   defaultResult?: TDefault,
+  { enabled = true }: { enabled?: MaybeRefOrGetter<boolean> } = {},
 ): NoInfer<LiveQueryResult<T, TDefault>> {
   // Resolve vars from overloading variants of this function:
   // let deps: any[];
@@ -115,6 +102,9 @@ export function useObservable<T, TDefault extends T | undefined = undefined>(
   watch(
     observable,
     (observable, _, onCleanup) => {
+      if (!toValue(enabled)) {
+        return;
+      }
       const subscription = observable.subscribe(
         (val) => {
           if (error !== null || result.value !== val) {
@@ -142,7 +132,8 @@ export function useObservable<T, TDefault extends T | undefined = undefined>(
   // Return the current result
   return { data: result, error, isLoading, isError };
 }
-
+// export const dexSkipToken = Symbol('skipToken');
+// export type dexSkipToken = typeof dexSkipToken;
 // export function useLiveQuery<T>(
 //   querier: MaybeRef<() => Promise<T> | T>,
 // ): T | undefined;
@@ -165,10 +156,12 @@ export function useLiveQuery<
   defaultValue,
   args,
   query: querier,
+  enabled,
 }: {
   query: (args: NoInfer<V>) => Promise<T> | T;
   defaultValue?: TDefault;
   args?: MaybeRefOrGetter<V>;
+  enabled?: MaybeRefOrGetter<boolean>;
 }): LiveQueryResult<T, TDefault> {
   return useObservable(
     computed(() => {
@@ -176,5 +169,6 @@ export function useLiveQuery<
       return Dexie.liveQuery(() => querier(vars as V));
     }),
     defaultValue as TDefault,
+    { enabled },
   );
 }
