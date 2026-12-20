@@ -130,7 +130,11 @@ function shouldShowPopover(word: GlyphWord): boolean {
         </VCard>
       </template>
       <template v-else>
-        <VTooltip contentClass="tooltip" :disabled="!shouldShowPopover(word)">
+        <VTooltip
+          contentClass="tooltip"
+          :disabled="!shouldShowPopover(word)"
+          :eager="false"
+        >
           <WordCardDisplay :word="word" />
           <template #activator="{ props: attrs }">
             <VCard
