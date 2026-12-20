@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, toRaw } from "vue";
-import { useRouter } from "vue-router";
+import { computed, ref, toRaw, watch } from "vue";
+import { useRouter, type RouteLocationRaw } from "vue-router";
 import { deepToRaw } from "vuetify/lib/util/helpers.mjs";
-import { db } from "../db.ts";
+import { db, type FullPhrase } from "../db.ts";
 import { toast } from "../helpers.ts";
 import { useLiveQuery } from "../queries/dexieVue.ts";
 import {
@@ -17,6 +17,7 @@ import {
   Color,
   displayDef,
   filterMap,
+  formTranslation,
   hashWord,
   iteratorFilterMap,
   zIgnore,
@@ -28,16 +29,20 @@ import type {
   RemovedDefsEvent,
   UpdateDefsEvent,
 } from "./editors/DefinitionSelect.vue";
-import DefinitionSelect from "./editors/DefinitionSelect.vue";
 import DisplayPhrase from "./editors/DisplayPhrase.vue";
-import FormWord from "./editors/FormWord.vue";
 import PageSelect from "./editors/PageSelect.vue";
+import EditWord from "./editors/EditWord.vue";
+
+const { fullPhrase, returnTo } = defineProps<{
+  fullPhrase?: FullPhrase;
+  returnTo?: RouteLocationRaw;
+}>();
 
 const router = useRouter();
 
-const centerline = ref(true);
+const centerline = ref(fullPhrase?.centerline ?? true);
 const wordEditIndex = ref(0);
-const isPhrase = ref(false);
+const isPhrase = ref(!!fullPhrase?.id);
 /**
  * By hash for extant words,
  * by negative id for new words
@@ -45,6 +50,10 @@ const isPhrase = ref(false);
 const wordData = ref(
   new Map<number | string, GlyphWord>([[-1, getInitialWord("glyph", -1)]]),
 );
+// const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
+const pages = ref<number[]>(fullPhrase?.pages.slice() ?? []);
+const context = ref<string | undefined>(fullPhrase?.context);
+const categories = ref<string[]>(fullPhrase?.categories.slice() ?? []);
 const wordList = ref<
   ({ id: number; originalId: number; hash: string } & (
     | {
@@ -65,6 +74,59 @@ const wordList = ref<
     data: { color: undefined, translations: {} },
   },
 ]);
+function resetToFullPhrase(phrase: FullPhrase) {
+  centerline.value = phrase.centerline;
+  wordEditIndex.value = 0;
+  isPhrase.value = true;
+  pages.value = phrase.pages.slice();
+  context.value = phrase.context;
+  categories.value = phrase.categories.slice();
+
+  wordData.value.clear();
+  wordList.value = [];
+  for (const [index, word] of phrase.words.entries()) {
+    if (word.type === "text") {
+      wordList.value.push({
+        data: structuredClone(deepToRaw(word)),
+        hash: "",
+        id: word.id,
+        originalId: word.id,
+        type: word.type,
+      });
+    } else {
+      if (!wordData.value.has(word.hash)) {
+        wordData.value.set(word.hash, structuredClone(deepToRaw(word)));
+      }
+      const id = getNextId();
+      wordList.value.push({
+        type: "glyph",
+        id: word.id,
+        hash: word.hash,
+        originalId: id,
+        data: {
+          color: phrase.colors[index],
+          translations: {
+            [word.id]: phrase.translations[index] || null,
+          },
+        },
+      });
+      const newWord = getInitialWord("glyph", id);
+      newWord.glyphs = structuredClone(deepToRaw(word.glyphs));
+      newWord.createdDate = new Date().toISOString();
+      newWord.updatedDate = new Date().toISOString();
+      wordData.value.set(id, newWord);
+    }
+  }
+}
+watch(
+  () => fullPhrase,
+  (fullPhrase) => {
+    if (!fullPhrase) return;
+    resetToFullPhrase(fullPhrase);
+  },
+  { immediate: true },
+);
+
 const wordIdsInUse = computed(
   () =>
     new Set(
@@ -135,23 +197,6 @@ const translations = computed(() =>
     return def ? displayDef(def) : undefined;
   }),
 );
-
-// const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
-const pages = ref<number[]>([]);
-const context = ref<string | undefined>(undefined);
-const categories = ref<string[]>([]);
-const colorPersistenceOptions = ["Phrase", "Word"] as const;
-const colorPersistenceBase =
-  ref<(typeof colorPersistenceOptions)[number]>("Phrase");
-const colorPersistence = computed({
-  get(): (typeof colorPersistenceOptions)[number] {
-    if (isPhrase.value) return colorPersistenceBase.value;
-    return "Word";
-  },
-  set(value) {
-    colorPersistenceBase.value = value;
-  },
-});
 
 function getNextId(): number {
   return Math.min(...wordList.value.map((word) => word.originalId), 0) - 1;
@@ -260,27 +305,31 @@ async function reset({
     });
     if (!result) return;
   }
-  wordEditIndex.value = 0;
-  const word = getInitialWord("glyph");
-  wordData.value.clear();
-  wordData.value.set(word.id, word);
-  wordList.value = [
-    {
-      type: "glyph",
-      hash: word.hash,
-      id: word.id,
-      originalId: word.id,
-      data: {
-        color: undefined,
-        translations: {},
+  if (fullPhrase) {
+    resetToFullPhrase(fullPhrase);
+  } else {
+    wordEditIndex.value = 0;
+    const word = getInitialWord("glyph");
+    wordData.value.clear();
+    wordData.value.set(word.id, word);
+    wordList.value = [
+      {
+        type: "glyph",
+        hash: word.hash,
+        id: word.id,
+        originalId: word.id,
+        data: {
+          color: undefined,
+          translations: {},
+        },
       },
-    },
-  ];
+    ];
 
-  isPhrase.value = phrase;
-  pages.value = [];
-  context.value = "";
-  categories.value = [];
+    isPhrase.value = phrase;
+    pages.value = [];
+    context.value = "";
+    categories.value = [];
+  }
 }
 
 function updateDefinitions(value: Candidate[]) {
@@ -472,12 +521,8 @@ function getEditWordReference(): {
 }
 
 function onColorChange(color: Color | undefined) {
-  const { key, word, editIndex } = getEditWordReference();
-  if (colorPersistence.value === "Phrase") {
-    wordList.value[editIndex].data.color = color;
-  } else {
-    wordData.value.set(key, { ...word, color: color || undefined });
-  }
+  const { key, word } = getEditWordReference();
+  wordData.value.set(key, { ...word, color: color || undefined });
 }
 function onContextChange(context: string | undefined) {
   const { key, word } = getEditWordReference();
@@ -491,10 +536,6 @@ function onWordCategoriesChanged(categories: string[]) {
   const { key, word } = getEditWordReference();
   wordData.value.set(key, { ...word, categories });
 }
-// function onWordDefsChanged(categories: string[]){
-//   const { key, word } = getEditWordReference();
-//   wordData.value.set(key, { ...word, categories });
-// }
 
 async function submit() {
   if (
@@ -648,7 +689,7 @@ async function submit() {
         // Otherwise, this is a brand new word! We don't want negative ids in the DB!
         return word;
       });
-      console.log(wordsToAdd);
+      // console.log(wordsToAdd);
       const result = await trans.words.bulkPut(wordsToAdd, { allKeys: true });
       const addedWords = new Map(
         wordsToAddBase.map((word, index) => [
@@ -675,10 +716,9 @@ async function submit() {
           }
           return newId;
         });
-        const translation = translationList
-          .map((text) => text || "___")
-          .join(" ");
-        navId = await db.phrases.add({
+        const translation = formTranslation(translationList);
+        navId = await db.phrases.put({
+          id: fullPhrase?.id,
           wordIds,
           wordHashes: Array.from(wordByHash.keys()),
           pages: toRaw(pages.value),
@@ -694,19 +734,27 @@ async function submit() {
       }
     });
     const wasPhrase = isPhrase.value;
-    const promptResult = await toast.prompt({
-      title: `Saved ${isPhrase.value ? "Phrase" : "Word"}! Create Another?`,
-      answers: {
-        Yes: true,
-        No: false,
-      },
-    });
+    const promptResult = fullPhrase
+      ? false
+      : await toast.prompt({
+          title: `Saved ${isPhrase.value ? "Phrase" : "Word"}! Create Another?`,
+          answers: {
+            Yes: true,
+            No: false,
+          },
+        });
     reset({
       prompt: false,
       phrase: wasPhrase,
     });
-    if (promptResult) {
+    if (!promptResult) {
       if (isPhrase.value) {
+        router.push(
+          returnTo ?? {
+            name: "Journal",
+            params: { type: "phrases" },
+          },
+        );
       } else {
         router.push({ name: "View Word", params: { id: navId } });
       }
@@ -863,13 +911,18 @@ function duplicateWord() {
 <template>
   <VCard>
     <VCardTitle class="title">
-      Create {{ isPhrase ? "Phrase" : "Word" }}
+      {{ fullPhrase ? "Update" : "Create" }} {{ isPhrase ? "Phrase" : "Word" }}
       <VSpacer />
       <VBtn @click="reset()">Reset</VBtn>
       <VSpacer />
       <VBtn
         @click="convertToPhrase()"
-        v-if="isPhrase && words.length === 1 && words[0].type === 'glyph'"
+        v-if="
+          !fullPhrase &&
+          isPhrase &&
+          words.length === 1 &&
+          words[0].type === 'glyph'
+        "
         >Convert to Word</VBtn
       >
     </VCardTitle>
@@ -930,63 +983,36 @@ function duplicateWord() {
         </template>
       </VCardActions>
       <div class="word">
-        <template v-if="word.type === 'glyph' && listEntry.type === 'glyph'">
-          <div class="actions">
-            <DefinitionSelect
-              :wordId="word.id"
-              :modelValue="word.defs"
-              @update:modelValue="updateDefinitions"
-              v-model:translation="listEntry.data.translations[word.id]"
-              @replaceWord="replaceWordByDef"
-              :wordsByHash="wordsByHash"
-              @update="updateDefinition"
-              @remove="removeDefinition"
-              :preventSelection="!isPhrase"
-            />
-            <CategorySelect
-              :label="isPhrase ? 'Word Categories' : undefined"
-              :modelValue="word.categories"
-              @update:modelValue="onWordCategoriesChanged"
-              table="words"
-            />
-            <div class="color-pickers">
-              <VSelect
-                v-if="isPhrase"
-                class="color-persistence"
-                label="Color Level"
-                :items="colorPersistenceOptions"
-                v-model="colorPersistence"
-                hideDetails
-                density="compact"
-              ></VSelect>
-              <ColorSelector
-                :modelValue="
-                  colorPersistence === 'Word'
-                    ? word.color
-                    : listEntry.data.color
-                "
-                @update:modelValue="onColorChange"
-              />
-            </div>
-            <PageSelect
-              v-if="!isPhrase"
-              :modelValue="word.pages"
-              @update:modelValue="onWordPagesChanged"
-            />
-            <VTextarea
-              v-if="!isPhrase"
-              label="Notes"
-              class="textarea"
-              :modelValue="word.context"
-              @update:modelValue="onContextChange"
-            ></VTextarea>
-          </div>
-          <FormWord
-            :modelValue="word.glyphs"
-            @update:modelValue="onUpdateWord"
-            :centerline="centerline"
-          /> </template
-        ><template v-else-if="word.type === 'text'">
+        <EditWord
+          v-if="word.type === 'glyph' && listEntry.type === 'glyph'"
+          :glyphs="word.glyphs"
+          @update:glyphs="onUpdateWord"
+          :pages="word.pages"
+          @update:pages="onWordPagesChanged"
+          :id="word.id"
+          :categories="word.categories"
+          @update:categories="onWordCategoriesChanged"
+          :color="word.color"
+          @update:color="onColorChange"
+          v-model:phraseColor="listEntry.data.color"
+          :context="word.context"
+          @update:context="onContextChange"
+          :definitions="word.defs"
+          @update:definitions="updateDefinitions"
+          @updateDefinition="updateDefinition"
+          @removeDefinition="removeDefinition"
+          v-model:translation="listEntry.data.translations[word.id]"
+          @replaceWord="replaceWordByDef"
+          :wordsByHash="wordsByHash"
+          :requiredDefs="
+            word.id > 0 ? extantWordsByHash.get(word.hash)?.defs : undefined
+          "
+          @update="updateDefinition"
+          @remove="removeDefinition"
+          :isPhrase
+          :centerline="centerline"
+        />
+        <div class="actions" v-else-if="word.type === 'text'">
           <VTextField
             label="Text"
             hideDetails
@@ -994,7 +1020,7 @@ function duplicateWord() {
             v-model="word.text"
           ></VTextField>
           <ColorSelector v-model="word.color" />
-        </template>
+        </div>
       </div>
       <br />
       <DisplayPhrase

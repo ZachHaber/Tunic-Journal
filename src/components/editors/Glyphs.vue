@@ -42,6 +42,7 @@ const props = withDefaults(
     // height: 60,
     color: "var(--text-1)",
     lengthAdjust: "spacing",
+    centerLine: true,
   },
 );
 const sWidth = 6;

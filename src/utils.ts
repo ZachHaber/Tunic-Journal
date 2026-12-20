@@ -366,6 +366,11 @@ export function parseDefinition(input: string): Candidate | undefined {
     category: undefined,
   };
 }
+
+export function formTranslation(translations: string[]): string {
+  return translations.map((text) => text || "___").join(" ");
+}
+
 export const Color = {
   gray: "var(--gray)",
   stone: "var(--stone)",
@@ -473,5 +478,10 @@ export function* iteratorFilterMap<T, Y>(
       yield result;
     }
   }
+}
+
+export function ensureArray<T>(v: T | T[] | null | undefined): T[] {
+  if (v == null) return [];
+  return Array.isArray(v) ? v : [v];
 }
 // #endregion helper utils

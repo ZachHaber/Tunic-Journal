@@ -57,9 +57,23 @@ declare module 'vue-router/auto-routes' {
       { 'type': Exclude<Param_type, unknown[] | null> },
       | never
     >,
+    'Edit Phrase': RouteRecordInfo<
+      'Edit Phrase',
+      '/journal/phrases/:id/edit',
+      { 'glyphId'?: number | undefined, 'id': number },
+      { 'glyphId': number | undefined, 'id': number },
+      | never
+    >,
     'View Word': RouteRecordInfo<
       'View Word',
       '/journal/words/:id',
+      { 'id': number },
+      { 'id': number },
+      | never
+    >,
+    'Edit Word': RouteRecordInfo<
+      'Edit Word',
+      '/journal/words/:id/edit',
       { 'id': number },
       { 'id': number },
       | never
@@ -101,9 +115,25 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | 'type'
     }
+    'src/pages/journal/phrases.[id].edit.vue': {
+      routes:
+        | 'Edit Phrase'
+      views:
+        | never
+      pathParamNames:
+        | 'id'
+    }
     'src/pages/journal/words.[id].vue': {
       routes:
         | 'View Word'
+      views:
+        | never
+      pathParamNames:
+        | 'id'
+    }
+    'src/pages/journal/words.[id].edit.vue': {
+      routes:
+        | 'Edit Word'
       views:
         | never
       pathParamNames:

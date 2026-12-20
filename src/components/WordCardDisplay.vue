@@ -20,13 +20,24 @@ const { word, sectionWidth = 50 } = defineProps<{
 .subHeader {
   margin-block: 0;
 }
+.definitions {
+  opacity: 1;
+}
 .definition {
   margin-left: var(--size-2);
+  color: var(--text-1);
+}
+strong {
+  color: var(--text-1);
+}
+.details {
+  color: var(--text-1);
 }
 </style>
 <template>
   <VCard class="WordCardDisplay">
     <VCardTitle class="title">
+      <slot name="title-prepend"></slot>
       <Glyphs
         centerLine
         :color="getColor(word.color)"
@@ -36,7 +47,7 @@ const { word, sectionWidth = 50 } = defineProps<{
       ></Glyphs>
       <slot name="title-append"></slot>
     </VCardTitle>
-    <VCardSubtitle v-if="word.defs.length">
+    <VCardSubtitle v-if="word.defs.length" class="definitions">
       <h4 class="subHeader">Definitions</h4>
       <div class="definition" v-for="def of word.defs">
         <strong>{{ displayDef(def) }}</strong
@@ -46,7 +57,7 @@ const { word, sectionWidth = 50 } = defineProps<{
         >
       </div>
     </VCardSubtitle>
-    <VCardText>
+    <VCardText class="details">
       <div v-if="word.pages.length">Page(s): {{ word.pages.join(", ") }}</div>
       <div v-if="word.categories.length">
         Categories: {{ word.categories.join(", ") }}

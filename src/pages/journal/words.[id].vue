@@ -4,11 +4,11 @@ import { useRoute, useRouter } from "vue-router";
 import DisplayPhrase from "../../components/editors/DisplayPhrase.vue";
 import MainHeader from "../../components/MainHeader.vue";
 import WordCardDisplay from "../../components/WordCardDisplay.vue";
-import { db } from "../../db.ts";
+import { db, toFullPhrase } from "../../db.ts";
 import { toast } from "../../helpers.ts";
 import { skipTokenDexie, useLiveQuery } from "../../queries/dexieVue.ts";
 import type { GlyphWord, Word } from "../../types.ts";
-import { filterMap, zIgnore } from "../../utils.ts";
+import { toRouteLocation } from "../../utils.ts";
 
 definePage({
   name: "View Word",
@@ -37,23 +37,7 @@ const { data: phrases } = useLiveQuery({
       .where("wordHashes")
       .equals(hash)
       .sortBy("createdDate");
-    const wordIds = new Set<number>();
-    for (const phrase of phrases) {
-      for (const wordId of phrase.wordIds) {
-        wordIds.add(wordId);
-      }
-    }
-    const words = await db.words.bulkGet(Array.from(wordIds));
-    const wordsById = new Map(
-      filterMap(words, (word) => (word ? [word.id, word] : zIgnore)),
-    );
-    return phrases.map((phrase) => {
-      const words = phrase.wordIds.map((wordId) => wordsById.get(wordId));
-      return {
-        ...phrase,
-        words,
-      };
-    });
+    return await toFullPhrase(phrases);
   },
   defaultValue: [],
 });
@@ -90,12 +74,34 @@ watch([word, isLoading], ([word, isLoading]) => {
       :logoTo="{ name: 'Journal', params: { type: 'words' } }"
     />
     <div v-if="word">
-      <WordCardDisplay :word="word" class="wordCard"></WordCardDisplay>
+      <WordCardDisplay :word="word" class="wordCard">
+        <template #title-prepend
+          ><VBtn
+            :to="toRouteLocation({ name: 'Edit Word', params: route.params })"
+            >Edit Word<VIcon>mdi-pencil</VIcon></VBtn
+          ><VSpacer
+        /></template>
+        <template #title-append><VSpacer /></template>
+      </WordCardDisplay>
+
       <VCard v-if="phrases.length">
         <VCardTitle>Phrases</VCardTitle>
         <VCardText>
           <VCard v-for="phrase of phrases" variant="tonal">
-            <VCardTitle>{{ phrase.translation }}</VCardTitle>
+            <VCardTitle
+              ><VBtn
+                title="Edit Phrase"
+                icon
+                size="small"
+                :to="
+                  toRouteLocation({
+                    name: 'Edit Phrase',
+                    params: { id: phrase.id, glyphId: route.params.id },
+                  })
+                "
+                ><VIcon>mdi-pencil</VIcon></VBtn
+              >{{ phrase.translation }}</VCardTitle
+            >
             <VCardSubtitle>
               <div v-if="phrase.pages.length">
                 Page(s): {{ phrase.pages.join(", ") }}

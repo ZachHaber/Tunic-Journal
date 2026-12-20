@@ -1,3 +1,11 @@
+import type {
+  ArrayElement,
+  ExcludeValues,
+  Get,
+  Join,
+  ParsePath,
+  Paths,
+} from "type-fest";
 import type { Color } from "./utils";
 
 export interface VertLine {
@@ -106,3 +114,35 @@ export interface Phrase {
   updatedDate: string;
 }
 export type SortDir = "asc" | "desc";
+
+export type RemoveNumbers<T extends string> = Join<
+  ExcludeValues<ParsePath<T>, number>,
+  "."
+>;
+
+// type T0 = Paths<GlyphWord, { bracketNotation: true }> & string;
+// type T00 = RemoveNumbers<`test[${number}].hi`>;
+// type T000 = Split<`test.${"a" | "b"}.hi`, ".">;
+// type T = RemoveNumbers<Paths<GlyphWord, { bracketNotation: true }> & string>;
+export type ToGroupByBase<T extends object> = {
+  [P in Paths<T> & string as RemoveNumbers<P>]?: {
+    value: RemoveNumbers<P>;
+    title: string;
+    isArray: Get<T, ParsePath<P>[0]> extends any[] ? true : false;
+  };
+};
+
+export type GroupingsToSingle<T, GroupBy extends string> = {
+  [P in Paths<T> & string as RemoveNumbers<P> extends GroupBy
+    ? Get<T, ParsePath<P>[0]> extends any[]
+      ? `${RemoveNumbers<P>}Single`
+      : never
+    : never]?: ArrayElement<Get<T, P>> extends never
+    ? Get<T, P>
+    : ArrayElement<Get<T, P>>;
+};
+
+// type GroupBy = "categories" | "defs.category" | "defs.uncertainty"
+// type Separated = Simplify<
+//   GroupingsToSingle<GlyphWord, GroupBy>
+// >;

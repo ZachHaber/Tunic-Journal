@@ -1,14 +1,21 @@
 <script setup lang="ts">
-import { computed } from "vue";
-import { useLiveQuery } from "../queries/dexieVue";
-import { db } from "../db";
-import { filterMap, getDeep, zIgnore } from "../utils";
-import OrderSelect from "./editors/OrderSelect.vue";
 import { useStorage } from "@vueuse/core";
-import type { Phrase, SortDir, Word } from "../types";
-import { orderBy } from "lodash-es";
-import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import dayjs from "dayjs";
+import { orderBy } from "lodash-es";
+import type { Simplify } from "type-fest";
+import { computed } from "vue";
+import { db } from "../db";
+import { useLiveQuery } from "../queries/dexieVue";
+import type {
+  GroupingsToSingle,
+  Phrase,
+  SortDir,
+  ToGroupByBase,
+  Word,
+} from "../types";
+import { filterMap, getDeep, zIgnore } from "../utils";
+import DisplayPhrase from "./editors/DisplayPhrase.vue";
+import OrderSelect from "./editors/OrderSelect.vue";
 
 type FullPhrase = Phrase & {
   words: (Word | undefined)[];
@@ -38,7 +45,6 @@ const { data: phrases } = useLiveQuery({
   defaultValue: [],
 });
 
-type GroupBy = "category" | "createdDate" | "categories";
 const groupBys = useStorage<{ dir: SortDir; value: GroupBy }[]>(
   "tj/phrases/groupBy",
   [],
@@ -56,10 +62,13 @@ const orderBys = useStorage<{ dir: SortDir; value: OrderBy }[]>(
   [{ value: "translation", dir: "asc" }],
   localStorage,
 );
-const groupByOptions: { value: GroupBy; title: string }[] = [
-  { value: "category", title: "Category" },
-  { value: "createdDate", title: "Created Date" },
-];
+const groupByBase = {
+  categories: { value: "categories", title: "Category", isArray: true },
+  createdDate: { value: "createdDate", title: "Created Date", isArray: false },
+  pages: { value: "pages", title: "Page", isArray: true },
+} satisfies ToGroupByBase<FullPhrase>;
+type GroupBy = keyof typeof groupByBase;
+const groupByOptions = Object.values(groupByBase);
 const orderByOptions: { value: OrderBy; title: string }[] = [
   { value: "translation", title: "Translation" },
   { value: "category", title: "Category" },
@@ -69,6 +78,7 @@ const orderByOptions: { value: OrderBy; title: string }[] = [
   { value: "wordIds.length", title: "Length" },
 ];
 
+type Separated = Simplify<FullPhrase & GroupingsToSingle<FullPhrase, GroupBy>>;
 const finalOrderBy = computed(() => {
   if (!orderBys.value.find((order) => order.value === "translation")) {
     return orderBys.value.concat({ value: "translation", dir: "asc" });
@@ -76,35 +86,55 @@ const finalOrderBy = computed(() => {
   return orderBys.value;
 });
 
-type SeparatedPhrase = FullPhrase & {
-  category?: string;
-  page?: number;
-};
-const separatedData = computed(() => {
-  const isGroupByCategory = groupBys.value.find(
-    (group) => group.value === "category",
-  );
-  return phrases.value.flatMap<SeparatedPhrase>((phrase) => {
-    if (isGroupByCategory && phrase.categories.length) {
-      return phrase.categories.map((category) => {
-        return {
-          ...phrase,
-          category,
-        };
-      });
+const groupByArrays = computed(() =>
+  filterMap(groupBys.value, (groupBy) => {
+    const base = groupByBase[groupBy.value];
+    return base?.isArray ? base.value : zIgnore;
+  }),
+);
+
+const separatedData = computed((): Separated[] => {
+  if (!groupByArrays.value.length) return phrases.value;
+  const result: Separated[] = [];
+  for (const phrase of phrases.value) {
+    let subPhrases: Separated[] = [phrase];
+    for (const groupBy of groupByArrays.value) {
+      const array = getDeep(phrase, groupBy);
+      if (!array?.length) continue;
+      const prevSubPhrases = subPhrases;
+      subPhrases = [];
+      for (const value of array) {
+        for (const phrase of prevSubPhrases) {
+          subPhrases.push({ ...phrase, [`${groupBy}Single`]: value });
+        }
+      }
     }
-    return phrase;
-  });
+    result.push(...subPhrases);
+  }
+  return result;
 });
 const sortedData = computed(() => {
-  const sorts = [...groupBys.value, ...finalOrderBy.value];
+  const sorts = [
+    ...groupBys.value.map((groupBy) => {
+      const group = groupByBase[groupBy.value];
+      if (!group) return groupBy;
+      if (group.isArray)
+        return { dir: groupBy.dir, value: `${group.value}Single` };
+      return groupBy;
+    }),
+    ...finalOrderBy.value,
+  ];
   return orderBy(
     separatedData.value,
     sorts.map((sort) => sort.value),
     sorts.map((sort) => sort.dir),
   );
 });
-const getGroupProperty = (word: SeparatedPhrase, key: GroupBy) => {
+const getGroupProperty = (word: Separated, key: GroupBy) => {
+  const group = groupByBase[key];
+  if (group?.isArray) {
+    return word[`${group.value}Single`];
+  }
   if (key === "createdDate") {
     const value = getDeep(word, key);
     return dayjs(value).calendar();
@@ -113,7 +143,7 @@ const getGroupProperty = (word: SeparatedPhrase, key: GroupBy) => {
   }
 };
 const groupedData = computed(() => {
-  const groups = new Map<string, SeparatedPhrase[]>();
+  const groups = new Map<string, Separated[]>();
   for (const word of sortedData.value) {
     const key = groupBys.value
       .map((key) => getGroupProperty(word, key.value))
@@ -129,7 +159,7 @@ const groupedData = computed(() => {
 });
 const displays = computed(() => {
   const display: (
-    | { type: "data"; data: SeparatedPhrase[]; key: string }
+    | { type: "data"; data: Separated[]; key: string }
     | {
         type: "header";
         key: GroupBy;
@@ -138,14 +168,14 @@ const displays = computed(() => {
         level: number;
       }
   )[] = [];
-  let prevGroup: SeparatedPhrase | undefined;
+  let prevGroup: Separated | undefined;
   for (const [key, group] of groupedData.value) {
     const value = group[0];
     let fullKey = "";
     for (const [index, { value: key }] of groupBys.value.entries()) {
       const text = getGroupProperty(value, key);
       fullKey += `|${key}|${text}`;
-      if (!prevGroup || text !== getDeep(prevGroup, key)) {
+      if (!prevGroup || text !== getGroupProperty(prevGroup, key)) {
         display.push({
           type: "header",
           level: index,
@@ -162,6 +192,12 @@ const displays = computed(() => {
 });
 </script>
 <style lang="css" scoped>
+.phraseDisplay {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--size-3);
+  padding: var(--size-3);
+}
 .header {
   margin-left: calc(var(--size-2) * (var(--level) + 1));
 }
@@ -198,7 +234,7 @@ const displays = computed(() => {
         <div class="phraseDisplay">
           <template
             v-for="phrase of display.data"
-            :key="`${phrase.id}${phrase.category}`"
+            :key="`${phrase.id}${phrase.categoriesSingle}${phrase.pagesSingle}`"
           >
             <VCard variant="tonal">
               <VCardTitle>{{ phrase.translation }}</VCardTitle>

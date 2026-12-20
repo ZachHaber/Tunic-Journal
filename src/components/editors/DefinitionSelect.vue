@@ -18,6 +18,10 @@ const props = withDefaults(
     originalValues?: Candidate[];
     wordsByHash: Map<string, GlyphWord>;
     preventSelection?: boolean;
+    /**
+     * Prevents selecting searched definitions to replace the entire glyph wholesail.
+     */
+    preventReplacing?: boolean;
   }>(),
   {
     originalValues() {
@@ -335,7 +339,11 @@ const getChipProps = (index: number) => {
       </VChip>
     </template>
     <template #item="{ props, item }">
-      <VListItem v-bind="props" :title="displayDef(item)">
+      <VListItem
+        v-bind="props"
+        :title="displayDef(item)"
+        :disabled="!!item.word && preventReplacing"
+      >
         <template #append v-if="item.word">
           <Glyphs
             :width="20"

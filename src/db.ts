@@ -1,6 +1,6 @@
 import { Dexie, type EntityTable } from "dexie";
 import type { DBWord, Phrase, Word } from "./types";
-import { filterMap, zIgnore } from "./utils";
+import { ensureArray, filterMap, zIgnore } from "./utils";
 
 export const db = new Dexie("tunic-journal") as Dexie & {
   phrases: EntityTable<Phrase, "id">;
@@ -110,3 +110,36 @@ db.version(2)
         word.updatedDate ??= new Date().toISOString();
       });
   });
+
+export interface FullPhrase extends Phrase {
+  words: Word[];
+}
+export async function toFullPhrase<T extends Phrase | Phrase[]>(
+  phraseOrPhrases: T,
+): Promise<T extends Phrase[] ? FullPhrase[] : FullPhrase> {
+  type RT = T extends Phrase[] ? FullPhrase[] : FullPhrase;
+  const wordIds = new Set<number>();
+  const phrases = ensureArray(phraseOrPhrases);
+  for (const phrase of phrases) {
+    for (const wordId of phrase.wordIds) {
+      wordIds.add(wordId);
+    }
+  }
+  const words = await db.words.bulkGet(Array.from(wordIds));
+  const wordsById = new Map(
+    filterMap(words, (word) => (word ? [word.id, word] : zIgnore)),
+  );
+
+  const results = phrases.map((phrase) => {
+    const words = phrase.wordIds.map((wordId) => wordsById.get(wordId));
+    return {
+      ...phrase,
+      words,
+    };
+  });
+  if (Array.isArray(phraseOrPhrases)) {
+    return results as RT;
+  } else {
+    return results[0] as RT;
+  }
+}

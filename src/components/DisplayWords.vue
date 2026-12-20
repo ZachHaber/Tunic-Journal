@@ -1,11 +1,24 @@
 <script setup lang="ts">
 import { useStorage } from "@vueuse/core";
 import { orderBy } from "lodash-es";
+import type { Simplify } from "type-fest";
 import { computed, ref } from "vue";
 import { db } from "../db";
 import { useLiveQuery } from "../queries/dexieVue";
-import type { Candidate, GlyphWord, SortDir } from "../types";
-import { displayDef, getDeep, toRouteLocation } from "../utils";
+import type {
+  Candidate,
+  GlyphWord,
+  GroupingsToSingle,
+  SortDir,
+  ToGroupByBase,
+} from "../types";
+import {
+  displayDef,
+  filterMap,
+  getDeep,
+  toRouteLocation,
+  zIgnore,
+} from "../utils";
 import Glyphs from "./editors/Glyphs.vue";
 import OrderSelect from "./editors/OrderSelect.vue";
 import WordCardDisplay from "./WordCardDisplay.vue";
@@ -13,22 +26,45 @@ import WordCardDisplay from "./WordCardDisplay.vue";
 const { data: allWords } = useLiveQuery({
   defaultValue: [],
   query() {
-    // if (!args) {
-    //   return db.words.where({type:'glyph'}).toArray();
-    // }
     return db.words
       .where("type")
       .equals("glyph")
       .toArray((r) => r as GlyphWord[]);
   },
 });
+type DisplayWordBase = GlyphWord & { def: Candidate };
+const groupByBase = {
+  categories: { value: "categories", title: "Word Category", isArray: true },
+  "def.category": { value: "def.category", title: "Category", isArray: false },
+  "def.uncertainty": {
+    value: "def.uncertainty",
+    title: "Uncertainty",
+    isArray: false,
+  },
+} satisfies ToGroupByBase<DisplayWordBase>;
+type GroupBy = keyof typeof groupByBase;
 
-type GroupBy = "category" | "def.category" | "def.uncertainty";
 const groupBys = useStorage<{ dir: SortDir; value: GroupBy }[]>(
   "tj/words/groupBy",
-  [{ value: "category", dir: "asc" }],
+  [{ value: "categories", dir: "asc" }],
   localStorage,
 );
+const groupByOptions = Object.values(groupByBase);
+const groupByArrays = computed(() => {
+  const result = filterMap(groupBys.value, (groupBy) => {
+    const base = groupByBase[groupBy.value];
+    return base?.isArray ? base.value : zIgnore;
+  });
+  return result;
+});
+type Separated = Simplify<
+  GlyphWord &
+    GroupingsToSingle<GlyphWord, GroupBy> & {
+      displayDefs: Candidate[];
+      def?: Candidate;
+    }
+>;
+
 type OrderBy =
   | "def.category"
   | "def.uncertainty"
@@ -42,11 +78,6 @@ const orderBys = useStorage<{ dir: SortDir; value: OrderBy }[]>(
   [{ value: "def.def", dir: "asc" }],
   localStorage,
 );
-const groupByOptions: { value: GroupBy; title: string }[] = [
-  { value: "category", title: "Word Category" },
-  { value: "def.category", title: "Category" },
-  { value: "def.uncertainty", title: "Uncertainty" },
-];
 const orderByOptions: { value: OrderBy; title: string }[] = [
   { value: "def.def", title: "Definition" },
   { value: "def.category", title: "Category" },
@@ -62,41 +93,47 @@ const finalOrderBy = computed(() => {
   }
   return orderBys.value;
 });
-type SeparatedWord = GlyphWord & {
-  def?: Candidate;
-  category?: string;
-  displayDefs: Candidate[];
-};
-const separatedData = computed(() => {
-  return allWords.value.flatMap<SeparatedWord>((word) => {
-    if (
-      groupBys.value.find((group) => group.value === "category") &&
-      word.categories.length
-    ) {
-      return word.categories.flatMap((category) => {
-        if (!word.defs.length) {
-          return {
-            ...word,
-            displayDefs: [],
-          };
+
+const separatedData = computed((): Separated[] => {
+  const groupBys = [...groupByArrays.value, "def"] as const;
+  if (!groupBys.length)
+    return allWords.value.map((word) => ({
+      ...word,
+      displayDefs: word.defs.slice(),
+    }));
+  const result: Separated[] = [];
+  for (const phrase of allWords.value) {
+    let subPhrases: Separated[] = [{ ...phrase, displayDefs: [] }];
+    for (const groupBy of groupBys) {
+      if (groupBy === "def") {
+        const array = phrase.defs;
+        if (!array?.length) continue;
+        const prevSubPhrases = subPhrases;
+        subPhrases = [];
+        for (const value of array) {
+          for (const phrase of prevSubPhrases) {
+            subPhrases.push({
+              ...phrase,
+              def: value,
+              displayDefs: phrase.displayDefs?.concat(value) ?? [value],
+            });
+          }
         }
-        return word.defs.map(
-          (def): SeparatedWord => ({
-            ...word,
-            category,
-            def,
-            displayDefs: [def],
-          }),
-        );
-      });
+      } else {
+        const array = getDeep(phrase, groupBy);
+        if (!array?.length) continue;
+        const prevSubPhrases = subPhrases;
+        subPhrases = [];
+        for (const value of array) {
+          for (const phrase of prevSubPhrases) {
+            subPhrases.push({ ...phrase, [`${groupBy}Single`]: value });
+          }
+        }
+      }
     }
-    if (!word.defs.length) {
-      return { ...word, displayDefs: [] };
-    }
-    return word.defs.map(
-      (def): SeparatedWord => ({ ...word, def, displayDefs: [def] }),
-    );
-  });
+    result.push(...subPhrases);
+  }
+  return result;
 });
 const sortedData = computed(() => {
   const sorts = [...groupBys.value, ...finalOrderBy.value];
@@ -107,7 +144,7 @@ const sortedData = computed(() => {
   );
 });
 const groupedData = computed(() => {
-  const groups = new Map<string, SeparatedWord[]>();
+  const groups = new Map<string, Separated[]>();
   for (const word of sortedData.value) {
     const key = groupBys.value.map((key) => getDeep(word, key.value)).join("|");
     const group = groups.has(key)
@@ -125,9 +162,21 @@ const groupedData = computed(() => {
   }
   return groups;
 });
+const getGroupProperty = (word: Separated, key: GroupBy) => {
+  const group = groupByBase[key];
+  if (group?.isArray) {
+    return word[`${group.value}Single`];
+  }
+  // if (key === "createdDate") {
+  //   const value = getDeep(word, key);
+  //   return dayjs(value).calendar();
+  // } else {
+  return getDeep(word, key);
+  // }
+};
 const displays = computed(() => {
   const display: (
-    | { type: "data"; data: SeparatedWord[]; key: string }
+    | { type: "data"; data: Separated[]; key: string }
     | {
         type: "header";
         key: GroupBy;
@@ -136,14 +185,14 @@ const displays = computed(() => {
         level: number;
       }
   )[] = [];
-  let prevGroup: SeparatedWord | undefined;
+  let prevGroup: Separated | undefined;
   for (const [key, group] of groupedData.value) {
     const value = group[0];
     let fullKey = "";
     for (const [index, { value: key }] of groupBys.value.entries()) {
-      const text = getDeep(value, key);
+      const text = getGroupProperty(value, key);
       fullKey += `|${key}|${text}`;
-      if (!prevGroup || text !== getDeep(prevGroup, key)) {
+      if (!prevGroup || text !== getGroupProperty(prevGroup, key)) {
         display.push({
           type: "header",
           level: index,
@@ -250,21 +299,5 @@ const centerline = ref(true);
         </div>
       </template>
     </div>
-    <!-- <div v-for="words of groupedData.values()">
-      <div v-for="word of words">
-        <VCard>
-          <VCardTitle>{{
-            word.displayDefs.map(displayDef).join("/")
-          }}</VCardTitle>
-          <VCardText
-            ><Glyphs
-              centerLine
-              :color="word.color"
-              :modelValue="word.glyphs"
-              :width="25"
-          /></VCardText>
-        </VCard>
-      </div>
-    </div> -->
   </div>
 </template>
