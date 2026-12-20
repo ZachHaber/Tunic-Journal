@@ -33,7 +33,10 @@ const { data: phrases } = useLiveQuery({
   args: () => word.value?.hash,
   query: async (hash) => {
     if (!hash) return skipTokenDexie;
-    const phrases = await db.phrases.where("wordHashes").equals(hash).toArray();
+    const phrases = await db.phrases
+      .where("wordHashes")
+      .equals(hash)
+      .sortBy("createdDate");
     const wordIds = new Set<number>();
     for (const phrase of phrases) {
       for (const wordId of phrase.wordIds) {
