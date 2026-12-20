@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { computed, watch } from "vue";
+import { watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import DisplayPhrase from "../../components/editors/DisplayPhrase.vue";
 import MainHeader from "../../components/MainHeader.vue";
 import WordCardDisplay from "../../components/WordCardDisplay.vue";
 import { db } from "../../db.ts";
 import { toast } from "../../helpers.ts";
-import { useLiveQuery } from "../../queries/dexieVue.ts";
+import { skipTokenDexie, useLiveQuery } from "../../queries/dexieVue.ts";
 import type { GlyphWord, Word } from "../../types.ts";
 import { filterMap, zIgnore } from "../../utils.ts";
 
@@ -30,11 +30,9 @@ const { data: word, isLoading } = useLiveQuery({
   },
 });
 const { data: phrases } = useLiveQuery({
-  enabled: computed(() => !!word.value),
   args: () => word.value?.hash,
   query: async (hash) => {
-    // if (!hash) return { phrases: [], wordsById: new Map<number, Word>() };
-    if (!hash) return [];
+    if (!hash) return skipTokenDexie;
     const phrases = await db.phrases.where("wordHashes").equals(hash).toArray();
     const wordIds = new Set<number>();
     for (const phrase of phrases) {
@@ -54,12 +52,8 @@ const { data: phrases } = useLiveQuery({
       };
     });
   },
-  // defaultValue: { phrases: [] as Phrase[], wordsById: new Map<number, Word>() },
   defaultValue: [],
 });
-// const phrases = computed(() => phraseData.value.phrases);
-// const phrases = computed(() => phraseData.value.phrases);
-// const wordsById = computed(() => phraseData.value.wordsById);
 watch([word, isLoading], ([word, isLoading]) => {
   if (!isLoading && !word) {
     toast.error(`Word ${route.params.id} not found!`);

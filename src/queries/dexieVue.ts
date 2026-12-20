@@ -28,9 +28,20 @@ export type LiveQueryResult<T, TDefault extends T | undefined = undefined> = {
   isError: Ref<boolean>;
   error: Ref<unknown>;
 };
+/**
+ * If provided to `useLiveQuery`, then it will continue returning whatever value it had before.
+ * If it never had a different value, then it will continue to return either the default or undefined.
+ *
+ * It can help if you have a complex type you are returning and you have to return early from the query
+ * due to args not being initialized yet or something.
+ */
+export const skipTokenDexie = Symbol.for("dexie/skipToken");
+export type SkipTokenDexie = typeof skipTokenDexie;
 
 export function useObservable<T, TDefault extends T | undefined = undefined>(
-  observableFactory: MaybeRefOrGetter<InteropableObservable<T>>,
+  observableFactory: MaybeRefOrGetter<
+    InteropableObservable<T | SkipTokenDexie>
+  >,
   defaultResult?: TDefault,
   { enabled = true }: { enabled?: MaybeRefOrGetter<boolean> } = {},
 ): NoInfer<LiveQueryResult<T, TDefault>> {
@@ -76,16 +87,21 @@ export function useObservable<T, TDefault extends T | undefined = undefined>(
       // Optimize for BehaviorSubject and other observables implementing getValue():
       if (typeof observable.hasValue !== "function" || observable.hasValue()) {
         if (typeof observable.getValue === "function") {
-          result.value = observable.getValue();
-          hasResult = true;
-          isLoading.value = false;
+          const value = observable.getValue();
+          if (value !== skipTokenDexie) {
+            result.value = value;
+            hasResult = true;
+            isLoading.value = false;
+          }
         } else {
           // Find out if the observable has a current value: try get it by subscribing and
           // unsubscribing synchronously
           const subscription = observable.subscribe((val) => {
-            result.value = val;
-            hasResult = true;
-            isLoading.value = false;
+            if (val !== skipTokenDexie) {
+              result.value = val;
+              hasResult = true;
+              isLoading.value = false;
+            }
           });
           // Unsubscribe directly. We only needed any synchronous value if it was possible.
           if (typeof subscription === "function") {
@@ -107,6 +123,10 @@ export function useObservable<T, TDefault extends T | undefined = undefined>(
       }
       const subscription = observable.subscribe(
         (val) => {
+          if (val === skipTokenDexie) {
+            // Keep whatever state the observable is in in this case!
+            return;
+          }
           if (error !== null || result.value !== val) {
             error.value = null;
             result.value = val;
@@ -158,7 +178,7 @@ export function useLiveQuery<
   query: querier,
   enabled,
 }: {
-  query: (args: NoInfer<V>) => Promise<T> | T;
+  query: (args: NoInfer<V>) => Promise<T | SkipTokenDexie> | T | SkipTokenDexie;
   defaultValue?: TDefault;
   args?: MaybeRefOrGetter<V>;
   enabled?: MaybeRefOrGetter<boolean>;
