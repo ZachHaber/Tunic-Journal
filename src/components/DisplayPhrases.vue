@@ -13,7 +13,7 @@ import type {
   ToGroupByBase,
   Word,
 } from "../types";
-import { filterMap, getDeep, zIgnore } from "../utils";
+import { filterMap, getDeep, toRouteLocation, zIgnore } from "../utils";
 import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import OrderSelect from "./editors/OrderSelect.vue";
 
@@ -237,7 +237,20 @@ const displays = computed(() => {
             :key="`${phrase.id}${phrase.categoriesSingle}${phrase.pagesSingle}`"
           >
             <VCard variant="tonal">
-              <VCardTitle>{{ phrase.translation }}</VCardTitle>
+              <VCardTitle
+                ><VBtn
+                  title="Edit Phrase"
+                  icon
+                  size="small"
+                  :to="
+                    toRouteLocation({
+                      name: 'Edit Phrase',
+                      params: { id: phrase.id },
+                    })
+                  "
+                  ><VIcon>mdi-pencil</VIcon></VBtn
+                >{{ phrase.translation }}</VCardTitle
+              >
               <VCardText>
                 <VCardSubtitle>
                   <div v-if="phrase.pages.length">
@@ -255,6 +268,7 @@ const displays = computed(() => {
                   :glyphTo="
                     (word) => ({ name: 'View Word', params: { id: word.id } })
                   "
+                  showPossibleTranslations
                 />
               </VCardText>
             </VCard>
