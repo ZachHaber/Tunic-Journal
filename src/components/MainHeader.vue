@@ -1,7 +1,7 @@
 <script setup lang="tsx">
 import { computed } from "vue";
 import Glyphs from "./editors/Glyphs.vue";
-import { invertWordHash } from "../utils";
+import { invertWordHash, toRouteLocation } from "../utils";
 import type { RouteLocationRaw } from "vue-router";
 
 const { title = "Journal", logoTo = "/" } = defineProps<{
@@ -40,6 +40,10 @@ const titleGlyph = computed(() => {
       /></RouterLink>
     </template>
     <VTextField placeholder="Search" :appendIcon="'mdi-magnify'"></VTextField>
-    <slot name="actions"></slot>
+    <slot name="actions"
+      ><VBtn :to="toRouteLocation('/create')"
+        >Create <VIcon>mdi-plus</VIcon></VBtn
+      ></slot
+    >
   </VAppBar>
 </template>
