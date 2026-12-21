@@ -535,20 +535,25 @@ const centerLines = computed(() => {
   // const xMin = 2 * sWidth;
   const glyphs = model.value;
   for (let i = 0; i < model.value.length; ++i) {
-    const top = glyphs[i].top;
+    const { top, bottom } = glyphs[i];
     const xStart = i * 100;
     const xMin = Math.max(sWidth / 2, xStart);
     const xMax = Math.min(numGlyphs.value * 100 - sWidth / 2, (i + 1) * 100);
     const xMid = (xMax + xMin) / 2;
     const centerYMid = inViewCTMid; // 75 + inViewCTHeight / 2;
     const centerYTop = inViewCTStart; // 75;
+    const prevTop = glyphs[i - 1]?.top as GlyphHalfData | undefined;
+    const nextTop = glyphs[i + 1]?.top as GlyphHalfData | undefined;
 
     // const yTopBase = 0;
     // const yTop = yTopBase;
     // const yBottomBase = yTop + 75;
     // const yBottom = yBottomBase;
     // const yMid = (yBottom + yTop) / 2;
-    if (i === 0 && (top.left.bottom || top.x.bl)) {
+    if (
+      i === 0 &&
+      (top.left.bottom || (bottom.left.top && (top.x.bl || prevTop?.x.br)))
+    ) {
       lines.push({
         x1: xMin,
         x2: xMin,
@@ -557,7 +562,10 @@ const centerLines = computed(() => {
         class: "center-vert left",
       });
     }
-    if (top.middle.bottom || top.tri.br /*|| top.tri.bl */) {
+    if (
+      top.middle.bottom ||
+      (bottom.middle.top && (top.tri.br || top.tri.bl))
+    ) {
       lines.push({
         x1: xMid,
         x2: xMid,
@@ -566,7 +574,7 @@ const centerLines = computed(() => {
         class: "center-vert ",
       });
     }
-    if (top.right.bottom /*|| top.x.br*/ || glyphs.at(i + 1)?.top.x.bl) {
+    if (top.right.bottom || (bottom.right.top && (top.x.br || nextTop?.x.bl))) {
       lines.push({
         x1: xMax,
         x2: xMax,
