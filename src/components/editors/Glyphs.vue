@@ -511,11 +511,9 @@ function toggleCircle(glyphIndex: number) {
       return;
     }
   }
-  const glyph = glyphs[glyphIndex];
-  model.value[glyphIndex] = {
-    ...glyph,
-    circle: !glyph.circle,
-  };
+  const glyph = { ...glyphs[glyphIndex], circle: !glyphs[glyphIndex].circle };
+  glyph.hash = hashGlyph(glyph);
+  model.value = glyphs.with(glyphIndex, glyph);
 }
 const centerLines = computed(() => {
   const lines: LineBase[] = [
