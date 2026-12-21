@@ -713,6 +713,12 @@ async function submit() {
           }
           return newId;
         });
+        const newWordIds = new Set(wordIds);
+        const textNodesToRemove =
+          fullPhrase?.words.filter(
+            (word) =>
+              word.type === "text" && word.id > 0 && !newWordIds.has(word.id),
+          ) ?? [];
         const translation = formTranslation(translationList);
         navId = await db.phrases.put({
           id: fullPhrase?.id,
@@ -728,6 +734,9 @@ async function submit() {
           createdDate: new Date().toISOString(),
           updatedDate: new Date().toISOString(),
         });
+        if (textNodesToRemove.length) {
+          await db.words.bulkDelete(textNodesToRemove.map((word) => word.id));
+        }
       }
     });
     const wasPhrase = isPhrase.value;
