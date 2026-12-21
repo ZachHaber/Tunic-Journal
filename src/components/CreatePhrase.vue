@@ -550,16 +550,13 @@ async function submit() {
     return;
   }
   const list = wordList.value;
-  const wordsBase = list.map((entry) => {
-    if (entry.type === "text") return deepToRaw(entry.data);
-    const word =
-      wordData.value.get(entry.hash) ?? wordData.value.get(entry.id)!;
+  const wordsBase = words.value.map((word) => {
     if (!word) {
       toast.error(
         "Something went wrong setting up the words. Please refresh and try again!",
       );
       console.info({
-        entry: deepToRaw(entry),
+        entry: deepToRaw(word),
         wordData: deepToRaw(wordData.value),
         list: deepToRaw(list),
       });
@@ -618,7 +615,7 @@ async function submit() {
       return { ...word, ...wordOverrides };
     }
     const id = extant.id;
-    if (id !== word.id) {
+    if (word.id > 0 && id !== word.id) {
       console.info({ word, extant });
       throw new Error(
         `Glyph Word id ${word.id} somehow maps to a different word!`,
@@ -668,27 +665,27 @@ async function submit() {
     // Update the wordByHash map to the mapped words so they'll have the new correct ids!
     wordByHash.set(word.hash, word);
   }
+  const wordsToAddBase = [
+    // Split out the glyphs from the text values
+    // The text values will always need to be freshly added
+    // The words, on the other hand, need to be unique on the hash!
+    ...Array.from(wordByHash.values()),
+    ...wordsBase.filter((word) => word.type === "text"),
+  ];
+  // .filter(
+  //   (word) =>
+  //     word.id < 0 &&
+  //     (word.type !== "glyph" || !extantWordsByHash.has(word.hash)),
+  // );
+  const wordsToAdd = wordsToAddBase.map(({ id, ...word }) => {
+    // This is an update to an existing word!
+    if (id > 0) return { id, ...word };
+    // Otherwise, this is a brand new word! We don't want negative ids in the DB!
+    return word;
+  });
   try {
     let navId: number = 0;
     await db.transaction("rw", [db.phrases, db.words], async (trans) => {
-      const wordsToAddBase = [
-        // Split out the glyphs from the text values
-        // The text values will always need to be freshly added
-        // The words, on the other hand, need to be unique on the hash!
-        ...Array.from(wordByHash.values()),
-        ...wordsBase.filter((word) => word.type === "text"),
-      ];
-      // .filter(
-      //   (word) =>
-      //     word.id < 0 &&
-      //     (word.type !== "glyph" || !extantWordsByHash.has(word.hash)),
-      // );
-      const wordsToAdd = wordsToAddBase.map(({ id, ...word }) => {
-        // This is an update to an existing word!
-        if (id > 0) return { id, ...word };
-        // Otherwise, this is a brand new word! We don't want negative ids in the DB!
-        return word;
-      });
       // console.log(wordsToAdd);
       const result = await trans.words.bulkPut(wordsToAdd, { allKeys: true });
       const addedWords = new Map(
@@ -760,6 +757,7 @@ async function submit() {
       }
     }
   } catch (error) {
+    console.info({ wordsToAdd });
     console.error(error);
     toast.error("Failed to saved submission");
   }
