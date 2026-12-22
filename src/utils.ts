@@ -161,6 +161,64 @@ export function hashGlyph(glyph: GlyphData, ignoreSides?: GlyphSide[]): string {
   }
   return hash;
 }
+export function hashGlyphRegex(glyph: GlyphData): string {
+  let hash = "";
+  let hasAny = false;
+  let hasPrevHalf = false;
+  for (const half of halves) {
+    let halfHash = "";
+    let hasAnyHalf = false;
+    let hasPrevSection = false;
+    for (const diag of diags) {
+      let diagPieceHash = "";
+      let hasAnyDiags = false;
+      for (const key of diagPieces) {
+        if (glyph[half][diag][key]) {
+          hasAnyDiags = true;
+          diagPieceHash += key;
+        } else {
+          diagPieceHash += `(${key})?`;
+        }
+      }
+      halfHash += `${halfHash ? (hasPrevSection ? "\\|" : "\\|?") : ""}${hasAnyDiags ? `${diag}:${diagPieceHash}` : `(?:${diag}:${diagPieceHash})?`}`;
+      hasAnyHalf ||= hasAnyDiags;
+      hasPrevSection = hasAnyDiags;
+    }
+    for (const vert of verts) {
+      let vertHash = "";
+      let hasAnyVert = false;
+      for (const key of halves) {
+        if (glyph[half][vert][key]) {
+          vertHash += key[0];
+          hasAnyVert = true;
+        } else {
+          vertHash += `(${key[0]})?`;
+        }
+      }
+      halfHash += `${hasPrevSection ? "\\|" : "\\|?"}${hasAnyVert ? `${vert[0]}:${vertHash}` : `(?:${vert[0]}:${vertHash})?`}`;
+      hasAnyHalf ||= hasAnyVert;
+      hasPrevSection = hasAnyVert;
+    }
+    if (half === "bottom") {
+      const circHashPiece = glyph.circle ? "c:c" : `(c:c)?`;
+      halfHash += `${hasPrevSection ? "\\|" : "\\|?"}${circHashPiece}`;
+      hasAnyHalf ||= glyph.circle;
+      hasPrevSection = glyph.circle;
+    }
+    const halfHashPiece = hasAnyHalf
+      ? `${half[0]}-${halfHash}`
+      : `(?:${half[0]}-${halfHash})?`;
+    hash += `${hasPrevHalf ? "/" : hash ? "/?" : ""}${halfHashPiece}`;
+    // if (hasAnyHalf) {
+    //   hash += `${hasAny ? "/" : "/?"}${half[0]}-${halfHash}`;
+    // } else {
+    //   hash += `${hasAny ? "/" : "/?"}(?:${half[0]}-${halfHash})?`;
+    // }
+    hasAny ||= hasAnyHalf;
+    hasPrevHalf = hasAnyHalf;
+  }
+  return hash;
+}
 type FirstCharacter<T extends string> = T extends `${infer F}${string}`
   ? F
   : string;
