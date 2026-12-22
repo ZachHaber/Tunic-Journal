@@ -10,13 +10,13 @@ import type {
 import {
   getInitialGlyph,
   glyphIsEmpty,
-  hashGlyph,
+  hashGrapheme,
   setGlyphSideEqual,
 } from "../../utils";
 
 const props = withDefaults(
   defineProps<{
-    centerLine?: boolean;
+    centerline?: boolean;
     readonly?: boolean;
     hidePlaceholders?: boolean;
     width?: number;
@@ -42,7 +42,8 @@ const props = withDefaults(
     // height: 60,
     color: "var(--text-1)",
     lengthAdjust: "spacing",
-    centerLine: true,
+    centerline: true,
+    readonly: true,
   },
 );
 const sWidth = 6;
@@ -55,7 +56,7 @@ const vHMid = computed(() => vHeight.value / 2);
 const heightSansCenterline = computed(() => props.width / aspectRatio.value);
 const model = defineModel<GlyphData[]>({ required: true });
 const cTOffsetFactor = computed(() =>
-  props.centerLine ? (props.readonly ? 15 / 60 : 10 / 60) : 0,
+  props.centerline ? (props.readonly ? 15 / 60 : 10 / 60) : 0,
 );
 const inViewCTHeight = computed(() => vHeight.value * cTOffsetFactor.value * 2);
 const inViewCTStart = vHMid;
@@ -241,7 +242,7 @@ function glyphDataToLines(
   // const yTopBase = half === "bottom" ? vHMid.value : 0;
   const yTop = half === "bottom" ? inViewCTEnd.value : 0;
   // yTopBase +
-  // (half === "bottom" && props.centerLine ? inViewCTHeight.value : 0);
+  // (half === "bottom" && props.centerline ? inViewCTHeight.value : 0);
   const yBottomBase = yTop + vHeight.value / 2;
   const yBottom = yBottomBase;
   const yMid = (yBottom + yTop) / 2;
@@ -260,7 +261,7 @@ function glyphDataToLines(
   //     xMax,
   //   });
   // }
-  // const yTop = half==='bottom'? props.centerLine
+  // const yTop = half==='bottom'? props.centerline
   if (glyphIndex === 0) {
     lines.push(
       ...vertToLines({
@@ -497,7 +498,7 @@ function toggleLine(half: "top" | "bottom", line: Line) {
       "right",
     );
   }
-  glyphs[glyphIndex].hash = hashGlyph(glyph, undefined);
+  glyphs[glyphIndex].hash = hashGrapheme(glyph);
 
   model.value = glyphs;
 }
@@ -512,10 +513,10 @@ function toggleCircle(glyphIndex: number) {
     }
   }
   const glyph = { ...glyphs[glyphIndex], circle: !glyphs[glyphIndex].circle };
-  glyph.hash = hashGlyph(glyph);
+  glyph.hash = hashGrapheme(glyph);
   model.value = glyphs.with(glyphIndex, glyph);
 }
-const centerLines = computed(() => {
+const centerlines = computed(() => {
   const lines: LineBase[] = [
     {
       x1: sWidth / 2,
@@ -635,7 +636,12 @@ svg {
   <svg
     class="glyph"
     :viewBox="`0 0 ${viewPortWidth} ${viewPortHeight}`"
-    :style="{ width: actualWidth, height, '--s-width-base': sWidth, color }"
+    :style="{
+      width: actualWidth,
+      height,
+      '--s-width-base': sWidth,
+      color,
+    }"
   >
     <g class="top">
       <template
@@ -711,11 +717,11 @@ svg {
         ></line>
       </template>
     </g>
-    <g v-if="centerLine">
+    <g v-if="centerline">
       <line
-        v-if="centerLine"
+        v-if="centerline"
         class="stroke"
-        v-for="line of centerLines"
+        v-for="line of centerlines"
         :key="`${line.x1}${line.x2}${line.y1}${line.y2}`"
         v-bind="line"
       ></line>

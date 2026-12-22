@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { Candidate, GlyphWord } from "../../types";
+import type { Candidate, GlyphWord, ReplaceWordEvent } from "../../types";
 import { useLiveQuery } from "../../queries/dexieVue";
 import { db } from "../../db";
 import { displayDef, filterMap, parseDefinition, zIgnore } from "../../utils";
@@ -42,7 +42,7 @@ export type UpdateDefsEvent = {
   oldDef: Candidate;
 };
 const emit = defineEmits<{
-  (e: "replaceWord", candidate: CandidatePlus): void;
+  (e: "replaceWord", candidate: ReplaceWordEvent): void;
   (e: "remove", event: RemovedDefsEvent): void;
   (e: "update", event: UpdateDefsEvent): void;
   // replaceWord: [candidate: CandidatePlus];
@@ -91,7 +91,7 @@ async function addDefinition(newDefs: CandidateItem[]) {
     (value): value is CandidatePlus => !!value.word,
   );
   if (overrideValue) {
-    emit("replaceWord", overrideValue);
+    emit("replaceWord", { def: overrideValue, word: overrideValue.word });
     defInput.value = "";
     return;
   }
@@ -347,7 +347,7 @@ const getChipProps = (index: number) => {
         <template #append v-if="item.word">
           <Glyphs
             :width="20"
-            centerLine
+            centerline
             readonly
             :modelValue="item.word.glyphs"
             :color="item.word.color"

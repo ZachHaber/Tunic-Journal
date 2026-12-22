@@ -1,21 +1,78 @@
 <script setup lang="tsx">
-import { ref } from "vue";
-import type { GlyphData } from "../../types";
-import { applyGlyphSideHalf, getInitialGlyph, glyphIsEmpty } from "../../utils";
+import { computed, ref } from "vue";
+import type { GlyphData, GlyphWord, ReplaceWordEvent } from "../../types";
+import {
+  applyGlyphSideHalf,
+  filterMap,
+  getColor,
+  getInitialGlyph,
+  glyphIsEmpty,
+  hashGraphemesRegex,
+  zIgnore,
+} from "../../utils";
 import Glyphs from "./Glyphs.vue";
+import { useLiveQuery } from "../../queries/dexieVue.ts";
+import { db } from "../../db.ts";
+import WordTooltip from "../WordTooltip.vue";
 const props = defineProps<{
   centerline: boolean;
   hidePlaceholders?: boolean;
 }>();
-const glyphs = defineModel<GlyphData[]>({ required: true });
+const graphemes = defineModel<GlyphData[]>({ required: true });
+
+const emit = defineEmits<{
+  (e: "replaceWord", v: ReplaceWordEvent): void;
+}>();
+
+const { data: allGlyphs } = useLiveQuery({
+  query: () =>
+    db.words.where({ type: "glyph" }).toArray((r) => r as GlyphWord[]),
+  defaultValue: [],
+});
+const wordHash = computed(() => {
+  return graphemes.value.map((grapheme) => grapheme.hash).join("|");
+});
+
+const relevantGlyphs = computed(() => {
+  const data = graphemes.value;
+  if (!data.length) return [];
+  // Either directly on or shifted by half
+  // if shifted by half, then verts shifted over,
+  // but diags/tri shifted and swapped
+  // If circle exists, cannot shift by half!
+  const query = new RegExp(hashGraphemesRegex(data));
+  return filterMap(allGlyphs.value, (word) => {
+    const match = word.hash.match(query);
+    if (!match) return zIgnore;
+    // Skip the current word - its already there!
+    if (word.hash === wordHash.value) return zIgnore;
+    return {
+      word,
+      match,
+      numExtras: match.reduce((count, cur, index) => {
+        if (index === 0) return count;
+        return count + (cur ? 1 : 0);
+      }, 0),
+    };
+  }).sort((a, b) => {
+    return a.numExtras - b.numExtras;
+  });
+});
+const predictions = computed(() => {
+  return relevantGlyphs.value.slice(0, 5).map(({ word }) => word);
+});
+// watchEffect(() => {
+//   console.log(relevantGlyphs.value);
+// });
+
 function updateGlyphs(newGlyphs: GlyphData[]) {
-  glyphs.value = newGlyphs;
+  graphemes.value = newGlyphs;
   shiftedBy.value = 0;
 }
 const shiftedBy = ref(0);
 function shift(direction: "left" | "right", half: "top" | "bottom") {
-  if (!glyphs.value.length) return;
-  const updatedGlyphs = glyphs.value.slice();
+  if (!graphemes.value.length) return;
+  const updatedGlyphs = graphemes.value.slice();
   const directionSign = direction === "left" ? -1 : 1;
   const originalShiftedBy = shiftedBy.value;
   if (half === "bottom") {
@@ -113,7 +170,7 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
   if (shiftedBy.value === 2 || shiftedBy.value === -2) {
     shiftedBy.value = 0;
   }
-  glyphs.value = updatedGlyphs;
+  graphemes.value = updatedGlyphs;
 }
 </script>
 <style lang="css" scoped>
@@ -128,6 +185,7 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
 .FormWord {
   display: flex;
   gap: var(--size-1);
+  flex-wrap: wrap;
 }
 .shifts {
   display: flex;
@@ -142,9 +200,32 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
 .v-icon {
   font-size: 2em;
 }
+.predictionsWrapper {
+  display: flex;
+  flex-direction: column;
+}
+.predictions {
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior-y: contain;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  & > :hover {
+    cursor: pointer;
+    background-color: var(--surface-2);
+  }
+  flex-shrink: 1;
+  flex-grow: 1;
+  flex-basis: calc(var(--show-centerline, 1) * 50px + 157px);
+}
+.prediction {
+  display: flex;
+  align-content: center;
+  padding: var(--size-1);
+}
 </style>
 <template>
-  <div class="FormWord">
+  <div class="FormWord" :style="{ '--show-centerline': +centerline }">
     <div class="shifts">
       <VBtn title="Shift Top Left" variant="tonal" @click="shift('left', 'top')"
         ><VIcon>mdi-chevron-left</VIcon></VBtn
@@ -159,9 +240,10 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
 
     <div class="glyphs">
       <Glyphs
-        :modelValue="glyphs"
+        :readonly="false"
+        :modelValue="graphemes"
         @update:modelValue="updateGlyphs"
-        :centerLine="centerline"
+        :centerline="centerline"
         :hidePlaceholders="hidePlaceholders"
         :width="90"
       ></Glyphs>
@@ -179,6 +261,27 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
         @click="shift('right', 'bottom')"
         ><VIcon>mdi-chevron-right</VIcon></VBtn
       >
+    </div>
+    <div class="predictionsWrapper">
+      <div class="predictions">
+        <WordTooltip v-for="word of predictions" :key="word.id" :word>
+          <template #activator="{ props: attrs }">
+            <div
+              v-bind="attrs"
+              class="prediction"
+              @click="emit('replaceWord', { word })"
+            >
+              <Glyphs
+                :centerline="centerline"
+                readonly
+                :width="20"
+                :color="getColor(word.color)"
+                :modelValue="word.glyphs"
+              />
+            </div>
+          </template>
+        </WordTooltip>
+      </div>
     </div>
   </div>
 </template>

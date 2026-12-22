@@ -1,14 +1,15 @@
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import type { Candidate, GlyphData, GlyphWord } from "../../types";
+import type {
+  Candidate,
+  GlyphData,
+  GlyphWord,
+  ReplaceWordEvent,
+} from "../../types";
 import { Color } from "../../utils.ts";
 import CategorySelect from "./CategorySelect.vue";
 import ColorSelector from "./ColorSelector.vue";
-import type {
-  CandidatePlus,
-  RemovedDefsEvent,
-  UpdateDefsEvent,
-} from "./DefinitionSelect.vue";
+import type { RemovedDefsEvent, UpdateDefsEvent } from "./DefinitionSelect.vue";
 import DefinitionSelect from "./DefinitionSelect.vue";
 import FormWord from "./FormWord.vue";
 import PageSelect from "./PageSelect.vue";
@@ -37,7 +38,7 @@ const definitions = defineModel<Candidate[]>("definitions", { required: true });
 const translation = defineModel<string | null>("translation");
 const context = defineModel<string>("context");
 const emit = defineEmits<{
-  (e: "replaceWord", value: CandidatePlus): void;
+  (e: "replaceWord", value: ReplaceWordEvent): void;
   (e: "updateDefinition", value: UpdateDefsEvent): void;
   (e: "removeDefinition", value: RemovedDefsEvent): void;
 }>();
@@ -149,6 +150,7 @@ const curColor = computed({
     <FormWord
       :modelValue="glyphs"
       @update:modelValue="onUpdateWord"
+      @replaceWord="emit('replaceWord', $event)"
       :centerline="centerline"
     />
   </div>

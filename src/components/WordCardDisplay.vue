@@ -39,7 +39,7 @@ strong {
     <VCardTitle class="title">
       <slot name="title-prepend"></slot>
       <Glyphs
-        centerLine
+        centerline
         :color="getColor(word.color)"
         :modelValue="word.glyphs"
         readonly

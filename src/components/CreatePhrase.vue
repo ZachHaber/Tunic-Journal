@@ -9,6 +9,7 @@ import {
   type Candidate,
   type GlyphData,
   type GlyphWord,
+  type ReplaceWordEvent,
   type TextWord,
   type Word,
   type WordType,
@@ -16,6 +17,7 @@ import {
 import {
   Color,
   displayDef,
+  emptyGraphemeHash,
   filterMap,
   formTranslation,
   hashWord,
@@ -25,7 +27,6 @@ import {
 import CategorySelect from "./editors/CategorySelect.vue";
 import ColorSelector from "./editors/ColorSelector.vue";
 import type {
-  CandidatePlus,
   RemovedDefsEvent,
   UpdateDefsEvent,
 } from "./editors/DefinitionSelect.vue";
@@ -166,7 +167,7 @@ const extantWordsByHash = computed(
 const words = computed(() =>
   wordList.value.map((word) => {
     if (word.type === "text") return word.data;
-    if (word.hash === "") {
+    if (!word.hash || word.hash === emptyGraphemeHash) {
       // Override this for an empty word
       // So that creating multiple glyphs at once doesn't mess with people!
       return word.id > 0
@@ -339,7 +340,7 @@ function updateDefinitions(value: Candidate[]) {
   // const sharedEntries = wordList.value.filter(entry=>entry.id===word.id);
   // const translations =
 }
-function replaceWordByDef(overrideValue: CandidatePlus) {
+function replaceWordByDef(overrideValue: ReplaceWordEvent) {
   const wordIndex = wordEditIndex.value;
   const entry = wordList.value[wordIndex];
   if (entry.type === "text") return;
@@ -349,7 +350,7 @@ function replaceWordByDef(overrideValue: CandidatePlus) {
   ) {
     wordData.value.set(
       overrideValue.word.hash,
-      JSON.parse(JSON.stringify(overrideValue.word)),
+      structuredClone(deepToRaw(overrideValue.word)),
     );
   }
   wordList.value[wordIndex] = {
@@ -358,10 +359,12 @@ function replaceWordByDef(overrideValue: CandidatePlus) {
     id: overrideValue.word.id,
     data: {
       ...entry.data,
-      translations: {
-        ...entry.data.translations,
-        [overrideValue.word.id]: overrideValue.def,
-      },
+      translations: overrideValue.def
+        ? {
+            ...entry.data.translations,
+            [overrideValue.word.id]: overrideValue.def.def,
+          }
+        : entry.data.translations,
     },
   };
 }
@@ -545,7 +548,13 @@ async function submit() {
     toast.warning("Must include a glyph to submit");
     return;
   }
-  if (wordList.value.some((word) => word.type === "glyph" && !word.hash)) {
+  if (
+    wordList.value.some(
+      (word) =>
+        word.type === "glyph" &&
+        (!word.hash || word.hash === emptyGraphemeHash),
+    )
+  ) {
     toast.warning("Cannot save empty glyph words");
     return;
   }

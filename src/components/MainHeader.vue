@@ -1,8 +1,8 @@
 <script setup lang="tsx">
 import { computed } from "vue";
-import Glyphs from "./editors/Glyphs.vue";
-import { invertWordHash, toRouteLocation } from "../utils";
 import type { RouteLocationRaw } from "vue-router";
+import { invertHashGraphemes, toRouteLocation } from "../utils";
+import Glyphs from "./editors/Glyphs.vue";
 
 const { title = "Journal", logoTo = "/" } = defineProps<{
   title?: string;
@@ -11,9 +11,10 @@ const { title = "Journal", logoTo = "/" } = defineProps<{
 
 const titleGlyph = computed(() => {
   const wordHash =
-    "g=t-tri:brtl|l:b|m:tb/b-tri:blbrtl|l:t|m:tb+g=t-tri:br|m:tb/b-tri:tr+g=t-tri:br|m:tb/b-tri:blbr|m:tb+g=t-tri:blbr\
-/b-m:tb+g=t-m:b|r:tb/b-x:br|m:t|r:tb+g=t-l:tb|m:b|r:tb/b-x:blbrtr|l:tb|m:t+g=t-x:br|l:tb/b-x:bltr+g=t-r:tb/b-x:tltr+g=t-l:tb/b-x:tl";
-  return invertWordHash(wordHash);
+    "0111001010110011-|1100010011000100-|0011000000000000-|1100010000001000-|0011000000110001-|1100010011000100-|0000000100110000-|\
+0000010011000000-|0001000000100000-|0111000010110001-|1101000011100100-|0111000010000011-|1100000000000100-|0000000100000010-|\
+0000000000001000-|0011000000000010-|1100000000001000-|0000000000000000-";
+  return invertHashGraphemes(wordHash);
 });
 </script>
 <style lang="css" scoped>
@@ -33,7 +34,7 @@ const titleGlyph = computed(() => {
       <RouterLink :to="logoTo" class="logo">
         <Glyphs
           :modelValue="titleGlyph"
-          centerLine
+          centerline
           :width="22"
           readonly
           :text="`TUNIC ${title}`"

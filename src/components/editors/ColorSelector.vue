@@ -40,7 +40,7 @@ const referenceGlyph = computed(() => {
           ><Glyphs
             :color="Color[item.value]"
             :modelValue="referenceGlyph"
-            :centerLine="false"
+            :centerline="false"
             readonly
             :width="34"
         /></template>

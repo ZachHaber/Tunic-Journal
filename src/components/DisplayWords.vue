@@ -285,7 +285,7 @@ const centerline = ref(true);
                   }}</VCardTitle>
                   <VCardText
                     ><Glyphs
-                      :centerLine="centerline"
+                      :centerline="centerline"
                       :color="word.color"
                       :modelValue="word.glyphs"
                       :width="25"

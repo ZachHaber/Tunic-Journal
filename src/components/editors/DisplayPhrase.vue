@@ -186,7 +186,7 @@ function shouldShowPopover(word: GlyphWord): boolean {
                     :modelValue="
                       word.glyphs.length ? word.glyphs : [getInitialGlyph()]
                     "
-                    :centerLine="centerline"
+                    :centerline="centerline"
                     readonly
                     :color="getColor(colors[wordIndex] || word.color)"
                   />

@@ -113,6 +113,12 @@ export interface Phrase {
   createdDate: string;
   updatedDate: string;
 }
+
+export interface ReplaceWordEvent {
+  word: GlyphWord;
+  def?: Candidate;
+}
+
 export type SortDir = "asc" | "desc";
 
 export type RemoveNumbers<T extends string> = Join<
