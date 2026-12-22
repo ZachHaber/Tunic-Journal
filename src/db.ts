@@ -56,7 +56,8 @@ db.use({
           return {
             ...downTable,
             async get(req) {
-              const result: DBWord = await downTable.get(req);
+              const result: DBWord | undefined = await downTable.get(req);
+              if (!result) return result;
               return dbWordToWord(result);
             },
             async getMany(req) {

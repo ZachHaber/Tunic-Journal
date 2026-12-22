@@ -1,14 +1,34 @@
 <script setup lang="tsx">
+import { useRoute } from "vue-router";
 import CreatePhrase from "../components/CreatePhrase.vue";
 import MainHeader from "../components/MainHeader.vue";
+import { computed } from "vue";
 definePage({
   name: "Create",
+  params: {
+    query: {
+      type: "type",
+    },
+  },
 });
+const route = useRoute("Create");
+const type = computed(() => route.params.type);
 </script>
 <style lang="css" scoped></style>
 <template>
   <div>
-    <MainHeader></MainHeader>
-    <CreatePhrase />
+    <MainHeader
+      :logoTo="
+        type
+          ? {
+              name: 'Journal',
+              params: {
+                type,
+              },
+            }
+          : undefined
+      "
+    ></MainHeader>
+    <CreatePhrase :defaultIsPhrase="route.params.type === 'phrases'" />
   </div>
 </template>

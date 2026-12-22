@@ -16,6 +16,7 @@ import type {
 import { filterMap, getDeep, toRouteLocation, zIgnore } from "../utils";
 import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import OrderSelect from "./editors/OrderSelect.vue";
+import { toast } from "../helpers.ts";
 
 type FullPhrase = Phrase & {
   words: (Word | undefined)[];
@@ -137,7 +138,12 @@ const getGroupProperty = (word: Separated, key: GroupBy) => {
   }
   if (key === "createdDate") {
     const value = getDeep(word, key);
-    return dayjs(value).calendar();
+    return dayjs(value).calendar(null, {
+      lastDay: "[Yesterday] A",
+      lastWeek: "[Last] dddd",
+      lastMonth: "[Last] MMMM",
+      sameElse: "MMMM YYYY",
+    });
   } else {
     return getDeep(word, key);
   }
@@ -190,6 +196,36 @@ const displays = computed(() => {
   }
   return display;
 });
+async function handleDelete(phrase: FullPhrase) {
+  const result = await toast.prompt({
+    title: "Are you sure?",
+    body: `Deleting "${phrase.translation}"\nThis will not delete any glyphs within the phrase`,
+    answers: {
+      Yes: true,
+      No: false,
+    },
+  });
+  if (!result) return;
+  try {
+    await db.transaction("rw", [db.words, db.phrases], async (tx) => {
+      const textIds = filterMap(phrase.words, (word) =>
+        word?.type === "text" ? word.id : zIgnore,
+      );
+      await tx.words.bulkDelete(textIds);
+      await tx.phrases.delete(phrase.id);
+    });
+    toast.success("Phrase Deleted!");
+    // router.replace({
+    //   name: "Journal",
+    //   params: {
+    //     type: "phrases",
+    //   },
+    // });
+  } catch (error) {
+    console.error(error);
+    toast.error("Failed to delete phrase!");
+  }
+}
 </script>
 <style lang="css" scoped>
 .phraseDisplay {
@@ -205,6 +241,11 @@ const displays = computed(() => {
   display: flex;
   flex-direction: column;
   gap: var(--size-3);
+}
+.title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
 }
 </style>
 <template>
@@ -237,7 +278,7 @@ const displays = computed(() => {
             :key="`${phrase.id}${phrase.categoriesSingle}${phrase.pagesSingle}`"
           >
             <VCard variant="tonal">
-              <VCardTitle
+              <VCardTitle class="title"
                 ><VBtn
                   title="Edit Phrase"
                   icon
@@ -249,7 +290,13 @@ const displays = computed(() => {
                     })
                   "
                   ><VIcon>mdi-pencil</VIcon></VBtn
-                >{{ phrase.translation }}</VCardTitle
+                >{{ phrase.translation }}<VSpacer /><VBtn
+                  icon
+                  size="small"
+                  title="Delete Phrase"
+                  @click="handleDelete(phrase)"
+                  ><VIcon>mdi-delete</VIcon></VBtn
+                ></VCardTitle
               >
               <VCardText>
                 <VCardSubtitle>

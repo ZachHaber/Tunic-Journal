@@ -1,14 +1,19 @@
 <script setup lang="tsx">
 import { computed } from "vue";
-import type { RouteLocationRaw } from "vue-router";
+import { RouterLink, type RouteLocationRaw } from "vue-router";
 import { downloadFile, invertHashGraphemes, toRouteLocation } from "../utils";
 import Glyphs from "./editors/Glyphs.vue";
 import { exportDB } from "dexie-export-import";
 import { db } from "../db.ts";
 
-const { title = "Journal", logoTo = "/" } = defineProps<{
+const {
+  title = "Journal",
+  logoTo = "/",
+  createType,
+} = defineProps<{
   title?: string;
   logoTo?: RouteLocationRaw;
+  createType?: "phrases" | "words";
 }>();
 
 const titleGlyph = computed(() => {
@@ -47,8 +52,18 @@ async function handleExportDB() {
       /></RouterLink>
     </template>
     <VTextField placeholder="Search" :appendIcon="'mdi-magnify'"></VTextField>
-    <slot name="actions"
-      ><VBtn :to="toRouteLocation('/create')"
+    <slot name="actions">
+      <VBtn
+        :to="
+          toRouteLocation({
+            name: 'Create',
+            params: createType
+              ? {
+                  type: createType,
+                }
+              : undefined,
+          })
+        "
         >Create <VIcon>mdi-plus</VIcon></VBtn
       ></slot
     >

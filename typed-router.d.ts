@@ -46,8 +46,8 @@ declare module 'vue-router/auto-routes' {
     'Create': RouteRecordInfo<
       'Create',
       '/create',
-      Record<never, never>,
-      Record<never, never>,
+      { 'type'?: Exclude<Param_type, unknown[]> | undefined },
+      { 'type': Exclude<Param_type, unknown[]> | undefined },
       | never
     >,
     'Journal': RouteRecordInfo<

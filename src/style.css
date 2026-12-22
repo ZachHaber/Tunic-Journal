@@ -156,7 +156,9 @@
 .vt-backdrop-visible:not(:has(+ * .vt-buttons)) {
   visibility: hidden;
 }
-
+.vt-paragraph {
+  white-space: pre-wrap;
+}
 /* body {
   margin: 0;
 } */

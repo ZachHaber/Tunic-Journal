@@ -8,7 +8,7 @@ import { db, toFullPhrase } from "../../db.ts";
 import { toast } from "../../helpers.ts";
 import { skipTokenDexie, useLiveQuery } from "../../queries/dexieVue.ts";
 import type { GlyphWord, Word } from "../../types.ts";
-import { toRouteLocation } from "../../utils.ts";
+import { formTranslation, toRouteLocation } from "../../utils.ts";
 
 definePage({
   name: "View Word",
@@ -29,7 +29,7 @@ const { data: word, isLoading } = useLiveQuery({
     return db.words.get(args, (r) => r as GlyphWord);
   },
 });
-const { data: phrases } = useLiveQuery({
+const { data: phrases, isLoading: phrasesLoading } = useLiveQuery({
   args: () => word.value?.hash,
   query: async (hash) => {
     if (!hash) return skipTokenDexie;
@@ -50,6 +50,71 @@ watch([word, isLoading], ([word, isLoading]) => {
     router.replace({ name: "Journal", params: { type: "words" } });
   }
 });
+async function handleDelete() {
+  if (!word.value) return;
+  const toDelete = word.value;
+  const result = await toast.prompt({
+    title: "Are you sure?",
+    body: phrases.value.length
+      ? `This word is used in ${phrases.value.length} phrases!\nRemoving this word will remove it from all of them!`
+      : undefined,
+    answers: {
+      Yes: true,
+      No: false,
+    },
+  });
+  if (!result) return;
+  try {
+    await db.transaction("rw", [db.words, db.phrases], async (tx) => {
+      await tx.phrases
+        .where("wordHashes")
+        .equals(toDelete.hash)
+        .modify((obj, ctx) => {
+          const wordHashes = obj.wordHashes.filter(
+            (hash) => hash !== toDelete.hash,
+          );
+          const { wordIds, removedIndices } = obj.wordIds.reduce(
+            (acc, wordId, index) => {
+              if (wordId !== toDelete.id) {
+                acc.wordIds.push(wordId);
+              } else {
+                acc.removedIndices.add(index);
+              }
+              return acc;
+            },
+            { wordIds: [] as number[], removedIndices: new Set<number>() },
+          );
+          // Unsure if we want to delete phrases that have no glyph words left in them
+          // or just delete phrases that have no words left in them.
+          if (wordHashes.length === 0) {
+            delete (ctx as Partial<typeof ctx>).value;
+            return;
+          }
+          const translations = obj.translations.filter((_, index) =>
+            removedIndices.has(index),
+          );
+          obj.wordHashes = wordHashes;
+          obj.wordIds = wordIds;
+          obj.translations = translations;
+          obj.translation = formTranslation(translations);
+          obj.colors = obj.colors.filter((_, index) =>
+            removedIndices.has(index),
+          );
+        });
+      await db.words.delete(toDelete.id);
+    });
+    toast.success("Word Deleted!");
+    router.replace({
+      name: "Journal",
+      params: {
+        type: "words",
+      },
+    });
+  } catch (error) {
+    console.error(error);
+    toast.error("Failed to delete word!");
+  }
+}
 </script>
 <style lang="css" scoped>
 .wordCard {
@@ -81,7 +146,13 @@ watch([word, isLoading], ([word, isLoading]) => {
             >Edit Word<VIcon>mdi-pencil</VIcon></VBtn
           ><VSpacer
         /></template>
-        <template #title-append><VSpacer /></template>
+        <template #title-append
+          ><VSpacer /><VBtn
+            @click="handleDelete"
+            :disabled="phrasesLoading || isLoading"
+            >Delete Word<VIcon>mdi-delete</VIcon></VBtn
+          ></template
+        >
       </WordCardDisplay>
 
       <VCard v-if="phrases.length">

@@ -40,7 +40,7 @@ const type = computed({
 </style>
 <template>
   <div>
-    <MainHeader></MainHeader>
+    <MainHeader :createType="type"></MainHeader>
     <VTabs v-model="type" class="tabs">
       <VTab value="words">Dictionary</VTab>
       <VTab value="phrases">Phrases</VTab>

@@ -34,16 +34,21 @@ import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import PageSelect from "./editors/PageSelect.vue";
 import EditWord from "./editors/EditWord.vue";
 
-const { fullPhrase, returnTo } = defineProps<{
+const {
+  fullPhrase,
+  returnTo,
+  defaultIsPhrase = false,
+} = defineProps<{
   fullPhrase?: FullPhrase;
   returnTo?: RouteLocationRaw;
+  defaultIsPhrase?: boolean;
 }>();
 
 const router = useRouter();
 
 const centerline = ref(fullPhrase?.centerline ?? true);
 const wordEditIndex = ref(0);
-const isPhrase = ref(!!fullPhrase?.id);
+const isPhrase = ref(!!fullPhrase?.id || defaultIsPhrase);
 /**
  * By hash for extant words,
  * by negative id for new words
