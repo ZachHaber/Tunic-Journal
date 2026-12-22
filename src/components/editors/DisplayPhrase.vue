@@ -1,9 +1,14 @@
 <script setup lang="ts">
 import type { RouteLocationRaw } from "vue-router";
 import type { GlyphWord, Word } from "../../types";
-import { displayDef, getColor, getInitialGlyph, type Color } from "../../utils";
-import WordCardDisplay from "../WordCardDisplay.vue";
+import {
+  displayDef,
+  getColor,
+  getInitialGrapheme,
+  type Color,
+} from "../../utils";
 import Glyphs from "./Glyphs.vue";
+import WordTooltip from "../WordTooltip.vue";
 
 const {
   translations,
@@ -37,14 +42,6 @@ function getTranlationText(index: number) {
   const def = word.defs.find((def) => def.def === text);
   if (!def) return text;
   return displayDef(def);
-}
-function shouldShowPopover(word: GlyphWord): boolean {
-  return !!(
-    word.defs.length ||
-    word.categories.length ||
-    word.pages.length ||
-    word.context
-  );
 }
 </script>
 <style lang="css" scoped>
@@ -91,9 +88,6 @@ function shouldShowPopover(word: GlyphWord): boolean {
 :is(.text, .translation) {
   font-family: var(--fancy-font);
 }
-:deep(.tooltip):has(.WordCardDisplay) {
-  padding: 0;
-}
 </style>
 <template>
   <div class="phrase">
@@ -130,12 +124,7 @@ function shouldShowPopover(word: GlyphWord): boolean {
         </VCard>
       </template>
       <template v-else>
-        <VTooltip
-          contentClass="tooltip"
-          :disabled="!shouldShowPopover(word)"
-          :eager="false"
-        >
-          <WordCardDisplay :word="word" />
+        <WordTooltip :word disablePointlessPopup>
           <template #activator="{ props: attrs }">
             <VCard
               v-bind="attrs"
@@ -184,7 +173,9 @@ function shouldShowPopover(word: GlyphWord): boolean {
                 >
                   <Glyphs
                     :modelValue="
-                      word.glyphs.length ? word.glyphs : [getInitialGlyph()]
+                      word.graphemes.length
+                        ? word.graphemes
+                        : [getInitialGrapheme()]
                     "
                     :centerline="centerline"
                     readonly
@@ -194,7 +185,7 @@ function shouldShowPopover(word: GlyphWord): boolean {
               </VCardText>
             </VCard>
           </template>
-        </VTooltip>
+        </WordTooltip>
       </template>
     </template>
   </div>

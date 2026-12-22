@@ -1,12 +1,12 @@
 <script setup lang="tsx">
 import { computed, ref } from "vue";
-import type { GlyphData, GlyphWord, ReplaceWordEvent } from "../../types";
+import type { Grapheme, GlyphWord, ReplaceWordEvent } from "../../types";
 import {
-  applyGlyphSideHalf,
+  applyGraphemeSideHalf,
   filterMap,
   getColor,
-  getInitialGlyph,
-  glyphIsEmpty,
+  getInitialGrapheme,
+  graphemeIsEmpty,
   hashGraphemesRegex,
   zIgnore,
 } from "../../utils";
@@ -18,7 +18,7 @@ const props = defineProps<{
   centerline: boolean;
   hidePlaceholders?: boolean;
 }>();
-const graphemes = defineModel<GlyphData[]>({ required: true });
+const graphemes = defineModel<Grapheme[]>({ required: true });
 
 const emit = defineEmits<{
   (e: "replaceWord", v: ReplaceWordEvent): void;
@@ -65,18 +65,18 @@ const predictions = computed(() => {
 //   console.log(relevantGlyphs.value);
 // });
 
-function updateGlyphs(newGlyphs: GlyphData[]) {
+function updateGlyphs(newGlyphs: Grapheme[]) {
   graphemes.value = newGlyphs;
   shiftedBy.value = 0;
 }
 const shiftedBy = ref(0);
 function shift(direction: "left" | "right", half: "top" | "bottom") {
   if (!graphemes.value.length) return;
-  const updatedGlyphs = graphemes.value.slice();
+  const updatedGraphemes = graphemes.value.slice();
   const directionSign = direction === "left" ? -1 : 1;
   const originalShiftedBy = shiftedBy.value;
   if (half === "bottom") {
-    const onlyCircles = updatedGlyphs.every(
+    const onlyCircles = updatedGraphemes.every(
       (section) =>
         section.hash.includes("b-c:c") || !section.hash.includes("b-"),
     );
@@ -87,21 +87,21 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
     }
   }
   if (direction === "left") {
-    let carryover = getInitialGlyph();
-    for (let i = updatedGlyphs.length - 1; i >= 0; --i) {
-      const glyph = updatedGlyphs[i];
-      const nextCarryover = applyGlyphSideHalf(
+    let carryover = getInitialGrapheme();
+    for (let i = updatedGraphemes.length - 1; i >= 0; --i) {
+      const grapheme = updatedGraphemes[i];
+      const nextCarryover = applyGraphemeSideHalf(
         undefined,
         "right",
-        glyph,
+        grapheme,
         "left",
         half,
         {
           circle: half === "bottom" && shiftedBy.value === -2 ? "apply" : false,
         },
       );
-      updatedGlyphs[i] = applyGlyphSideHalf(
-        applyGlyphSideHalf(glyph, "left", glyph, "right", half, {
+      updatedGraphemes[i] = applyGraphemeSideHalf(
+        applyGraphemeSideHalf(grapheme, "left", grapheme, "right", half, {
           keepOtherSide: false,
         }),
         "right",
@@ -118,34 +118,34 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
         },
       );
       if (
-        i === updatedGlyphs.length - 1 &&
-        glyphIsEmpty(updatedGlyphs[i], ["left"])
+        i === updatedGraphemes.length - 1 &&
+        graphemeIsEmpty(updatedGraphemes[i], ["left"])
       ) {
-        updatedGlyphs.splice(i, 1);
+        updatedGraphemes.splice(i, 1);
       }
       carryover = nextCarryover;
     }
-    if (!glyphIsEmpty(carryover, ["right"])) {
+    if (!graphemeIsEmpty(carryover, ["right"])) {
       // You cannot shift past the start of the glyph. That wouldn't really make sense.
       shiftedBy.value = originalShiftedBy;
       return;
     }
   } else {
-    let carryover = getInitialGlyph();
-    for (let i = 0; i < updatedGlyphs.length; ++i) {
-      const glyph = updatedGlyphs[i];
-      const nextCarryover = applyGlyphSideHalf(
+    let carryover = getInitialGrapheme();
+    for (let i = 0; i < updatedGraphemes.length; ++i) {
+      const grapheme = updatedGraphemes[i];
+      const nextCarryover = applyGraphemeSideHalf(
         undefined,
         "left",
-        glyph,
+        grapheme,
         "right",
         half,
         {
           circle: half === "bottom" && shiftedBy.value === 2 ? "apply" : false,
         },
       );
-      updatedGlyphs[i] = applyGlyphSideHalf(
-        applyGlyphSideHalf(glyph, "right", glyph, "left", half, {
+      updatedGraphemes[i] = applyGraphemeSideHalf(
+        applyGraphemeSideHalf(grapheme, "right", grapheme, "left", half, {
           keepOtherSide: false,
         }),
         "left",
@@ -163,22 +163,18 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
       );
       carryover = nextCarryover;
     }
-    if (!glyphIsEmpty(carryover, ["left"])) {
-      updatedGlyphs.push(carryover);
+    if (!graphemeIsEmpty(carryover, ["left"])) {
+      updatedGraphemes.push(carryover);
     }
   }
   if (shiftedBy.value === 2 || shiftedBy.value === -2) {
     shiftedBy.value = 0;
   }
-  graphemes.value = updatedGlyphs;
+  graphemes.value = updatedGraphemes;
 }
 </script>
 <style lang="css" scoped>
 .word {
-  display: flex;
-  flex-direction: column;
-}
-.glyphs {
   display: flex;
   align-items: stretch;
 }
@@ -238,7 +234,7 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
       >
     </div>
 
-    <div class="glyphs">
+    <div class="word">
       <Glyphs
         :readonly="false"
         :modelValue="graphemes"
@@ -276,7 +272,7 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
                 readonly
                 :width="20"
                 :color="getColor(word.color)"
-                :modelValue="word.glyphs"
+                :modelValue="word.graphemes"
               />
             </div>
           </template>

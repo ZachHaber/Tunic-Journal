@@ -2,16 +2,16 @@ import type { Get, Paths } from "type-fest";
 import type {
   Candidate,
   DiagLine,
-  GlyphData,
-  GlyphHalf,
-  GlyphHalfData,
-  GlyphSide,
+  Grapheme,
+  GraphemeHalf,
+  GraphemeHalfData,
+  Monopheme,
   GlyphWord,
 } from "./types";
 import type { RouteLocationRaw } from "vue-router";
 import { capitalize } from "lodash-es";
 
-export const getInitialGlyph = (): GlyphData => ({
+export const getInitialGrapheme = (): Grapheme => ({
   top: {
     left: {
       bottom: false,
@@ -68,25 +68,25 @@ export const getInitialGlyph = (): GlyphData => ({
   hash: "",
 });
 
-export function glyphIsEmpty(
-  glyph: GlyphData,
+export function graphemeIsEmpty(
+  grapheme: Grapheme,
   ignoreSides?: ("left" | "right")[],
 ): boolean {
   const verts = ["left", "middle", "right"] as const;
   const diags = ["x", "tri"] as const;
   const halves = ["top", "bottom"] as const;
   const diagPieces = ["bl", "br", "tl", "tr"] satisfies (keyof DiagLine)[];
-  if (glyph.circle) return false;
+  if (grapheme.circle) return false;
   for (const half of halves) {
     for (const diag of diags) {
       for (const key of diagPieces) {
-        if (glyph[half][diag][key]) return false;
+        if (grapheme[half][diag][key]) return false;
       }
     }
     for (const vert of verts) {
       if (ignoreSides?.includes(vert as "left" | "right")) continue;
       for (const key of halves) {
-        if (glyph[half][vert][key]) return false;
+        if (grapheme[half][vert][key]) return false;
       }
     }
   }
@@ -94,31 +94,46 @@ export function glyphIsEmpty(
 }
 
 export function isSideEqual(
-  glyphA: GlyphData,
+  graphemeA: Grapheme,
   sideA: "left" | "right",
-  glyphB: GlyphData,
+  graphemeB: Grapheme,
   sideB: "left" | "right",
 ): boolean {
   return (
-    glyphA.bottom[sideA].bottom === glyphB.bottom[sideB].bottom &&
-    glyphA.bottom[sideA].top === glyphB.bottom[sideB].top &&
-    glyphA.top[sideA].bottom === glyphB.top[sideB].bottom &&
-    glyphA.top[sideA].top === glyphB.top[sideB].top
+    graphemeA.bottom[sideA].bottom === graphemeB.bottom[sideB].bottom &&
+    graphemeA.bottom[sideA].top === graphemeB.bottom[sideB].top &&
+    graphemeA.top[sideA].bottom === graphemeB.top[sideB].bottom &&
+    graphemeA.top[sideA].top === graphemeB.top[sideB].top
   );
 }
-export function setGlyphSideEqual(
-  glyphA: GlyphData,
+export function setGraphemeSideEqual(
+  graphemeA: Grapheme,
   sideA: "left" | "right",
-  glyphB: GlyphData,
+  graphemeB: Grapheme,
   sideB: "left" | "right",
-): GlyphData {
-  const newGlyph: GlyphData = {
-    ...glyphA,
-    bottom: { ...glyphA.bottom, [sideA]: { ...glyphB.bottom[sideB] } },
-    top: { ...glyphA.top, [sideA]: { ...glyphB.top[sideB] } },
+): Grapheme {
+  const oppositeSide = sideA === "left" ? "right" : "left";
+  const newGrapheme: Grapheme = {
+    ...graphemeA,
+    bottom: {
+      ...graphemeA.bottom,
+      tri: { ...graphemeA.bottom.tri },
+      x: { ...graphemeA.bottom.x },
+      middle: { ...graphemeA.bottom.middle },
+      [oppositeSide]: { ...graphemeA.bottom[oppositeSide] },
+      [sideA]: { ...graphemeB.bottom[sideB] },
+    },
+    top: {
+      ...graphemeA.top,
+      tri: { ...graphemeA.top.tri },
+      x: { ...graphemeA.top.x },
+      middle: { ...graphemeA.top.middle },
+      [oppositeSide]: { ...graphemeA.top[oppositeSide] },
+      [sideA]: { ...graphemeB.top[sideB] },
+    },
   };
-  newGlyph.hash = hashGrapheme(newGlyph);
-  return newGlyph;
+  newGrapheme.hash = hashGrapheme(newGrapheme);
+  return newGrapheme;
 }
 
 const halves = ["top", "bottom"] as const;
@@ -169,9 +184,9 @@ const leftProperties = {
     },
   },
 } satisfies {
-  [P in keyof GlyphHalfData]?: {
+  [P in keyof GraphemeHalfData]?: {
     section: P;
-    properties: { [SP in keyof GlyphHalfData[P]]?: number };
+    properties: { [SP in keyof GraphemeHalfData[P]]?: number };
   };
 };
 const rightProperties = {
@@ -204,16 +219,16 @@ const rightProperties = {
     },
   },
 } satisfies {
-  [P in keyof GlyphHalfData]?: {
+  [P in keyof GraphemeHalfData]?: {
     section: P;
-    properties: { [SP in keyof GlyphHalfData[P]]?: number };
+    properties: { [SP in keyof GraphemeHalfData[P]]?: number };
   };
 };
 const allHashProperties = [
   Object.values(leftProperties),
   Object.values(rightProperties),
 ];
-export function hashGrapheme(grapheme: GlyphData): string {
+export function hashGrapheme(grapheme: Grapheme): string {
   let hash = "";
   for (const sections of allHashProperties) {
     const isLeft = hash === "";
@@ -239,12 +254,12 @@ export function hashGrapheme(grapheme: GlyphData): string {
   }
   return hash;
 }
-export function invertHashGraphemes(hash: string): GlyphData[] {
+export function invertHashGraphemes(hash: string): Grapheme[] {
   const sectionHashes = hash.split("|");
   const halfOffset = 8;
-  const graphemes: GlyphData[] = [];
+  const graphemes: Grapheme[] = [];
   for (let i = 0; i < sectionHashes.length; i += 2) {
-    const grapheme = getInitialGlyph();
+    const grapheme = getInitialGrapheme();
     for (let sectionIdx = 0; sectionIdx < 2; ++sectionIdx) {
       const isLeft = sectionIdx === 0;
       const sectionHash = sectionHashes[i + sectionIdx];
@@ -289,7 +304,7 @@ export function invertHashGraphemes(hash: string): GlyphData[] {
   }
   return graphemes;
 }
-export function hashGraphemesRegex(graphemes: GlyphData[]): string {
+export function hashGraphemesRegex(graphemes: Grapheme[]): string {
   const anyValue = "([01])";
   const anyCirc = "([-c])";
   const hashes: string[] = [];
@@ -334,14 +349,14 @@ export function hashGraphemesRegex(graphemes: GlyphData[]): string {
 }
 
 export function hashWord(
-  word: GlyphWord | GlyphData[],
+  word: GlyphWord | Grapheme[],
   force?: boolean,
 ): string {
   if (!force && "hash" in word) return word.hash;
   let hash = "";
-  for (const glyph of Array.isArray(word) ? word : word.glyphs) {
-    const glyphHash = hashGrapheme(glyph);
-    hash += `${hash ? "|" : ""}${glyphHash}`;
+  for (const grapheme of Array.isArray(word) ? word : word.graphemes) {
+    const graphemeHash = hashGrapheme(grapheme);
+    hash += `${hash ? "|" : ""}${graphemeHash}`;
   }
   return hash;
 }
@@ -367,7 +382,7 @@ const sideProperties = {
     "x.br",
     "x.tr",
   ],
-} satisfies Record<GlyphSide, Paths<GlyphHalfData>[]>;
+} satisfies Record<Monopheme, Paths<GraphemeHalfData>[]>;
 const sidePropertyMapping = {
   left: {
     "left.bottom": "middle.bottom",
@@ -395,13 +410,13 @@ const sidePropertyMapping = {
     (typeof sideProperties)["right"][number],
     (typeof sideProperties)["left"][number]
   >,
-} satisfies Record<GlyphSide, Record<string, string>>;
+} satisfies Record<Monopheme, Record<string, string>>;
 
-export function applyGlyphSideHalf(
-  applyTo: GlyphData | undefined,
-  applyToSide: GlyphSide,
-  applyFrom: GlyphData,
-  applyFromSide: GlyphSide,
+export function applyGraphemeSideHalf(
+  applyTo: Grapheme | undefined,
+  applyToSide: Monopheme,
+  applyFrom: Grapheme,
+  applyFromSide: Monopheme,
   half: "top" | "bottom",
   {
     keepOtherSide = true,
@@ -425,10 +440,10 @@ export function applyGlyphSideHalf(
      */
     circle?: "apply" | "keep" | boolean;
   } = {},
-): GlyphData {
-  const glyph = getInitialGlyph();
-  const otherSide: GlyphSide = applyToSide === "left" ? "right" : "left";
-  const otherHalf: GlyphHalf = half === "top" ? "bottom" : "top";
+): Grapheme {
+  const grapheme = getInitialGrapheme();
+  const otherSide: Monopheme = applyToSide === "left" ? "right" : "left";
+  const otherHalf: GraphemeHalf = half === "top" ? "bottom" : "top";
   for (const key of sideProperties[applyToSide]) {
     const fromKey =
       applyFromSide === applyToSide
@@ -436,31 +451,31 @@ export function applyGlyphSideHalf(
         : sidePropertyMapping[applyToSide][
             key as keyof (typeof sidePropertyMapping)[typeof applyToSide]
           ];
-    setDeep(glyph[half], key, getDeep(applyFrom[half], fromKey));
+    setDeep(grapheme[half], key, getDeep(applyFrom[half], fromKey));
   }
   if (half === "bottom" || keepOtherHalf) {
     if (circle === "keep") {
-      glyph.circle = applyTo?.circle ?? false;
+      grapheme.circle = applyTo?.circle ?? false;
     } else if (circle === "apply") {
-      glyph.circle = applyFrom.circle;
+      grapheme.circle = applyFrom.circle;
     } else {
-      glyph.circle = circle;
+      grapheme.circle = circle;
     }
   }
   if (applyTo && keepOtherSide) {
     for (const key of sideProperties[otherSide]) {
-      setDeep(glyph[half], key, getDeep(applyTo[half], key));
+      setDeep(grapheme[half], key, getDeep(applyTo[half], key));
     }
   }
   if (applyTo && keepOtherHalf) {
     for (const keys of Object.values(sideProperties)) {
       for (const key of keys) {
-        setDeep(glyph[otherHalf], key, getDeep(applyTo[otherHalf], key));
+        setDeep(grapheme[otherHalf], key, getDeep(applyTo[otherHalf], key));
       }
     }
   }
-  glyph.hash = hashGrapheme(glyph);
-  return glyph;
+  grapheme.hash = hashGrapheme(grapheme);
+  return grapheme;
 }
 
 export function displayDef(def: Candidate): string {
@@ -594,3 +609,12 @@ export function ensureArray<T>(v: T | T[] | null | undefined): T[] {
   return Array.isArray(v) ? v : [v];
 }
 // #endregion helper utils
+
+export function downloadFile(blob: Blob, filename: string) {
+  var link = document.createElement("a"); // Or maybe get it from the current document
+  link.href = URL.createObjectURL(blob);
+  link.download = filename;
+
+  // document.body.appendChild(link); // Or append it whereever you want
+  link.click(); //can add an id to be specific if multiple anchor tag, and use #id
+}

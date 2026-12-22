@@ -349,7 +349,7 @@ const getChipProps = (index: number) => {
             :width="20"
             centerline
             readonly
-            :modelValue="item.word.glyphs"
+            :modelValue="item.word.graphemes"
             :color="item.word.color"
           />
         </template>

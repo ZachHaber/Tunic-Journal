@@ -18,9 +18,9 @@ export interface DiagLine {
   bl: boolean;
   br: boolean;
 }
-export type GlyphSide = "left" | "right";
-export type GlyphHalf = "top" | "bottom";
-export interface GlyphHalfData {
+export type Monopheme = "left" | "right";
+export type GraphemeHalf = "top" | "bottom";
+export interface GraphemeHalfData {
   left: VertLine;
   middle: VertLine;
   right: VertLine;
@@ -35,7 +35,7 @@ export interface GlyphHalfData {
    */
   tri: DiagLine;
 }
-export interface GlyphData extends Record<GlyphHalf, GlyphHalfData> {
+export interface Grapheme extends Record<GraphemeHalf, GraphemeHalfData> {
   circle: boolean;
   hash: string;
 }
@@ -51,7 +51,7 @@ export interface Candidate extends DefBase {
 }
 
 export interface GlyphWord {
-  glyphs: GlyphData[];
+  graphemes: Grapheme[];
   defs: Candidate[];
   hash: string;
   context?: string;
@@ -78,7 +78,7 @@ export type DBWord =
       defs_def: string[];
       defs_category: string[];
       defs_uncertainty: number[];
-      glyphs_hash: string[];
+      graphemes_hash: string[];
     })
   | Exclude<Word, { type: "glyph" }>;
 export type WordType = Word["type"];
@@ -113,6 +113,20 @@ export interface Phrase {
   createdDate: string;
   updatedDate: string;
 }
+export type V2GlyphWord = {
+  glyphs: Grapheme[];
+  defs: Candidate[];
+  hash: string;
+  context?: string;
+  pages: number[];
+  categories: string[];
+  type: "glyph";
+  color?: Color;
+  id: number;
+  createdDate: string;
+  updatedDate: string;
+};
+export type V2Word = V2GlyphWord | TextWord;
 
 export interface ReplaceWordEvent {
   word: GlyphWord;

@@ -2,7 +2,7 @@
 import { computed, ref } from "vue";
 import type {
   Candidate,
-  GlyphData,
+  Grapheme,
   GlyphWord,
   ReplaceWordEvent,
 } from "../../types";
@@ -31,7 +31,7 @@ const {
 // const word = defineModel<GlyphWord>({ required: true });
 const color = defineModel<Color | undefined>("color");
 const phraseColor = defineModel<Color | undefined>("phraseColor");
-const glyphs = defineModel<GlyphData[]>("glyphs", { required: true });
+const graphemes = defineModel<Grapheme[]>("graphemes", { required: true });
 const pages = defineModel<number[]>("pages", { required: true });
 const categories = defineModel<string[]>("categories", { required: true });
 const definitions = defineModel<Candidate[]>("definitions", { required: true });
@@ -42,8 +42,8 @@ const emit = defineEmits<{
   (e: "updateDefinition", value: UpdateDefsEvent): void;
   (e: "removeDefinition", value: RemovedDefsEvent): void;
 }>();
-function onUpdateWord(sections: GlyphData[]) {
-  glyphs.value = sections;
+function onUpdateWord(sections: Grapheme[]) {
+  graphemes.value = sections;
 }
 
 const colorPersistenceOptions = ["Phrase", "Word"] as const;
@@ -148,10 +148,10 @@ const curColor = computed({
       ></VTextarea>
     </div>
     <FormWord
-      :modelValue="glyphs"
+      :modelValue="graphemes"
       @update:modelValue="onUpdateWord"
       @replaceWord="emit('replaceWord', $event)"
-      :centerline="centerline"
+      :centerline
     />
   </div>
 </template>

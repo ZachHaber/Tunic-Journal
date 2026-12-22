@@ -1,8 +1,10 @@
 <script setup lang="tsx">
 import { computed } from "vue";
 import type { RouteLocationRaw } from "vue-router";
-import { invertHashGraphemes, toRouteLocation } from "../utils";
+import { downloadFile, invertHashGraphemes, toRouteLocation } from "../utils";
 import Glyphs from "./editors/Glyphs.vue";
+import { exportDB } from "dexie-export-import";
+import { db } from "../db.ts";
 
 const { title = "Journal", logoTo = "/" } = defineProps<{
   title?: string;
@@ -16,6 +18,10 @@ const titleGlyph = computed(() => {
 0000000000001000-|0011000000000010-|1100000000001000-|0000000000000000-";
   return invertHashGraphemes(wordHash);
 });
+async function handleExportDB() {
+  const blob = await exportDB(db);
+  downloadFile(blob, "db.json");
+}
 </script>
 <style lang="css" scoped>
 .logo {
@@ -46,5 +52,6 @@ const titleGlyph = computed(() => {
         >Create <VIcon>mdi-plus</VIcon></VBtn
       ></slot
     >
+    <VBtn @click="handleExportDB">Export DB</VBtn>
   </VAppBar>
 </template>

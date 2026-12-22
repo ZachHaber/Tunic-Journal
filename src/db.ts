@@ -1,12 +1,18 @@
 import { Dexie, type EntityTable } from "dexie";
-import type { DBWord, Phrase, Word } from "./types";
+import type { DBWord, Phrase, V2Word, Word } from "./types";
 import { ensureArray, filterMap, zIgnore } from "./utils";
+import type { SetOptionalExcept } from "type-fest";
 
 export const db = new Dexie("tunic-journal") as Dexie & {
   phrases: EntityTable<Phrase, "id">;
   words: EntityTable<Word, "id">;
 };
 
+/**
+ * Note! These *do* get run during the upgrades!
+ * @param word
+ * @returns
+ */
 function wordToDbWord(word: Word): DBWord {
   if (word.type === "glyph") {
     return {
@@ -14,19 +20,24 @@ function wordToDbWord(word: Word): DBWord {
       defs_def: word.defs.map((def) => def.def),
       defs_uncertainty: word.defs.map((def) => def.uncertainty),
       defs_category: filterMap(word.defs, (def) => def.category ?? zIgnore),
-      glyphs_hash: word.glyphs.map((glyph) => glyph.hash),
+      graphemes_hash: word.graphemes.map((glyph) => glyph.hash),
       context: word.context || undefined,
     };
   }
   return word;
 }
+/**
+ * Note! These *do* get run during the upgrades!
+ * @param word
+ * @returns
+ */
 function dbWordToWord(word: DBWord): Word {
   if (word.type === "glyph") {
     const {
       defs_def: _def,
       defs_uncertainty: _unc,
       defs_category: _dCat,
-      glyphs_hash: _hashes,
+      graphemes_hash: _hashes,
       ...rest
     } = word;
     return rest;
@@ -105,9 +116,43 @@ db.version(2)
     await tx
       .table("words")
       .toCollection()
-      .modify((word: DBWord) => {
+      .modify((word: Word) => {
         word.createdDate ??= new Date().toISOString();
         word.updatedDate ??= new Date().toISOString();
+      });
+  });
+
+db.version(3)
+  .stores({
+    words: `++id,type,text,color,&hash,*pages,*categories,context,*defs_def,*defs_uncertainty,*defs_category,*graphemes_hash,createdDate,updatedDate`,
+  })
+  .upgrade(async (tx) => {
+    function fixWord(word: V2Word): Word {
+      if (word.type === "glyph") {
+        const newWord = word as unknown as SetOptionalExcept<
+          V2Word & { type: "glyph" } & Word,
+          keyof (Word & { type: "glyph" })
+        >;
+        // newWord.defs_def = word.defs.map((def) => def.def);
+        // newWord.defs_uncertainty = word.defs.map((def) => def.uncertainty);
+        // newWord.defs_category = filterMap(
+        //   word.defs,
+        //   (def) => def.category ?? zIgnore,
+        // );
+        // newWord.context = word.context || undefined;
+        newWord.graphemes = word.glyphs;
+        // newWord.graphemes_hash = word.glyphs.map((glyph) => glyph.hash);
+        // delete newWord.glyphs_hash
+        delete newWord.glyphs;
+        return newWord;
+      }
+      return word;
+    }
+    await tx
+      .table("words")
+      .toCollection()
+      .modify((word: V2Word) => {
+        fixWord(word);
       });
   });
 

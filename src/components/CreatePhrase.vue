@@ -7,7 +7,7 @@ import { toast } from "../helpers.ts";
 import { useLiveQuery } from "../queries/dexieVue.ts";
 import {
   type Candidate,
-  type GlyphData,
+  type Grapheme,
   type GlyphWord,
   type ReplaceWordEvent,
   type TextWord,
@@ -112,7 +112,7 @@ function resetToFullPhrase(phrase: FullPhrase) {
         },
       });
       const newWord = getInitialWord("glyph", id);
-      newWord.glyphs = structuredClone(deepToRaw(word.glyphs));
+      newWord.graphemes = structuredClone(deepToRaw(word.graphemes));
       newWord.createdDate = new Date().toISOString();
       newWord.updatedDate = new Date().toISOString();
       wordData.value.set(id, newWord);
@@ -222,7 +222,7 @@ function getInitialWord<T extends WordType>(
         pages: [],
         categories: [],
         type,
-        glyphs: [],
+        graphemes: [],
       } as Word & { type: "glyph" & T };
     case "text":
       return {
@@ -236,8 +236,8 @@ function getInitialWord<T extends WordType>(
 }
 const listEntry = computed(() => wordList.value[wordEditIndex.value]);
 const word = computed(() => words.value[wordEditIndex.value]);
-function onUpdateWord(glyphData: GlyphData[]) {
-  const hash = hashWord(glyphData);
+function onUpdateWord(graphemes: Grapheme[]) {
+  const hash = hashWord(graphemes);
   const wordIndex = wordEditIndex.value;
   const listEntry = wordList.value[wordIndex];
   const extant =
@@ -247,7 +247,7 @@ function onUpdateWord(glyphData: GlyphData[]) {
   if (listEntry.type === "text") return;
   const baseWord = wordData.value.get(listEntry.originalId);
   if (!baseWord) return;
-  baseWord.glyphs = glyphData;
+  baseWord.graphemes = graphemes;
   baseWord.hash = hash;
   const updatedListEntry = { ...listEntry, hash };
   if (!extant) {
@@ -850,7 +850,7 @@ function duplicateWord() {
     hash: entry.hash,
   });
   wordData.value.set(id, {
-    glyphs: structuredClone(deepToRaw(word.glyphs)),
+    graphemes: structuredClone(deepToRaw(word.graphemes)),
     hash: word.hash,
     // TODO: check if this should be duplicated with the word?
     color: word.color,
@@ -1001,8 +1001,8 @@ function duplicateWord() {
       <div class="word">
         <EditWord
           v-if="word.type === 'glyph' && listEntry.type === 'glyph'"
-          :glyphs="word.glyphs"
-          @update:glyphs="onUpdateWord"
+          :graphemes="word.graphemes"
+          @update:graphemes="onUpdateWord"
           :pages="word.pages"
           @update:pages="onWordPagesChanged"
           :id="word.id"

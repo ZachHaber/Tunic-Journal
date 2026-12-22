@@ -41,7 +41,7 @@ strong {
       <Glyphs
         centerline
         :color="getColor(word.color)"
-        :modelValue="word.glyphs"
+        :modelValue="word.graphemes"
         readonly
         :width="sectionWidth"
       ></Glyphs>

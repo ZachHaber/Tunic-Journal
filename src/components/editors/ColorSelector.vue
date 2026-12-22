@@ -1,19 +1,25 @@
 <script setup lang="ts">
 import { computed } from "vue";
-import { Color, colorOptions, getInitialGlyph } from "../../utils";
+import { Color, colorOptions, getInitialGrapheme } from "../../utils";
 import Glyphs from "./Glyphs.vue";
 const value = defineModel<Color | undefined>();
 const referenceGlyph = computed(() => {
-  const glyph = getInitialGlyph();
-  glyph.top.left.bottom = true;
-  glyph.top.right.bottom = true;
-  glyph.top.tri = { ...glyph.top.tri, bl: true, br: true, tl: true, tr: true };
-  glyph.bottom.left.top = true;
-  glyph.bottom.right.top = true;
-  glyph.bottom.tri = { ...glyph.bottom.tri, bl: true, br: true };
-  glyph.bottom.middle = { bottom: true, top: true };
-  glyph.circle = true;
-  return [glyph];
+  const grapheme = getInitialGrapheme();
+  grapheme.top.left.bottom = true;
+  grapheme.top.right.bottom = true;
+  grapheme.top.tri = {
+    ...grapheme.top.tri,
+    bl: true,
+    br: true,
+    tl: true,
+    tr: true,
+  };
+  grapheme.bottom.left.top = true;
+  grapheme.bottom.right.top = true;
+  grapheme.bottom.tri = { ...grapheme.bottom.tri, bl: true, br: true };
+  grapheme.bottom.middle = { bottom: true, top: true };
+  grapheme.circle = true;
+  return [grapheme];
 });
 </script>
 <style lang="css" scoped>

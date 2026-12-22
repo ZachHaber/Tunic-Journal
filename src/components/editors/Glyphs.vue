@@ -2,16 +2,16 @@
 import { computed } from "vue";
 import type {
   DiagLine,
-  GlyphData,
-  GlyphHalf,
-  GlyphHalfData,
+  Grapheme,
+  GraphemeHalf,
+  GraphemeHalfData,
   VertLine,
 } from "../../types";
 import {
-  getInitialGlyph,
-  glyphIsEmpty,
+  getInitialGrapheme,
+  graphemeIsEmpty,
   hashGrapheme,
-  setGlyphSideEqual,
+  setGraphemeSideEqual,
 } from "../../utils";
 
 const props = withDefaults(
@@ -33,7 +33,7 @@ const props = withDefaults(
   }>(),
   {
     /**
-     * Width per glyph displayed
+     * Width per grapheme displayed
      */
     width: 40,
     // /**
@@ -49,12 +49,12 @@ const props = withDefaults(
 const sWidth = 6;
 // Adjust aspect ratio to make it a little wider and a little more squat
 const aspectRatio = computed(() => (props.readonly ? 1 : 40 / 60));
-const perGlyphVWidth = 100;
-const vHeight = computed(() => perGlyphVWidth / aspectRatio.value);
+const perGraphemeVWidth = 100;
+const vHeight = computed(() => perGraphemeVWidth / aspectRatio.value);
 const vHMid = computed(() => vHeight.value / 2);
 
 const heightSansCenterline = computed(() => props.width / aspectRatio.value);
-const model = defineModel<GlyphData[]>({ required: true });
+const model = defineModel<Grapheme[]>({ required: true });
 const cTOffsetFactor = computed(() =>
   props.centerline ? (props.readonly ? 15 / 60 : 10 / 60) : 0,
 );
@@ -105,19 +105,19 @@ const height = computed(
     textHeight.value +
     circleHeight.value,
 );
-const newGlyphBase = computed(() => {
+const newGraphemeBase = computed(() => {
   if (props.readonly) return undefined;
   if (!model.value.length) {
-    return getInitialGlyph();
+    return getInitialGrapheme();
   }
   if (
-    !glyphIsEmpty(
+    !graphemeIsEmpty(
       model.value.at(-1)!,
       model.value.length > 1 ? ["left"] : undefined,
     )
   ) {
-    return setGlyphSideEqual(
-      getInitialGlyph(),
+    return setGraphemeSideEqual(
+      getInitialGrapheme(),
       "left",
       model.value.at(-1)!,
       "right",
@@ -125,15 +125,15 @@ const newGlyphBase = computed(() => {
   }
   return undefined;
 });
-const glyphs = computed(() => {
-  if (newGlyphBase.value) {
-    return [...model.value, newGlyphBase.value];
+const graphemes = computed(() => {
+  if (newGraphemeBase.value) {
+    return [...model.value, newGraphemeBase.value];
   }
   return model.value;
 });
-const numGlyphs = computed(() => Math.max(glyphs.value.length, 1));
-const viewPortWidth = computed(() => (numGlyphs.value || 1) * 100);
-const actualWidth = computed(() => (numGlyphs.value || 1) * props.width);
+const numGraphemes = computed(() => Math.max(graphemes.value.length, 1));
+const viewPortWidth = computed(() => (numGraphemes.value || 1) * 100);
+const actualWidth = computed(() => (numGraphemes.value || 1) * props.width);
 type LineBase = {
   x1: string | number;
   x2: string | number;
@@ -145,7 +145,7 @@ type Line = LineBase & {
   px1?: string;
   px2?: string;
   active: boolean;
-  glyphIndex: number;
+  graphemeIndex: number;
 } & (
     | {
         property: "x" | "tri";
@@ -159,8 +159,8 @@ type Line = LineBase & {
       }
   );
 function vertToLines({
-  data: glyph,
-  glyphIndex,
+  data: grapheme,
+  graphemeIndex,
   property,
   x,
   yBottom,
@@ -172,20 +172,20 @@ function vertToLines({
   yBottom: number;
   yMid: number;
   yTop: number;
-  data: GlyphHalfData;
+  data: GraphemeHalfData;
   property: "left" | "right" | "middle";
   readonly: boolean;
-  glyphIndex: number;
+  graphemeIndex: number;
 }): Line[] {
   const lines: Line[] = [];
-  const vert = glyph[property];
+  const vert = grapheme[property];
   const className = property === "middle" ? "" : property;
   if (readonly) {
     if (!vert.bottom && !vert.top) return lines;
     if (vert.bottom && vert.top) {
       lines.push({
         active: true,
-        glyphIndex,
+        graphemeIndex,
         property,
         subProp: "bottom",
         type: "vert",
@@ -206,7 +206,7 @@ function vertToLines({
       y2: yMid,
       active: vert.bottom,
       type: "vert",
-      glyphIndex,
+      graphemeIndex,
       property,
       subProp: "bottom",
       class: className ? `bottom ${className}` : undefined,
@@ -218,7 +218,7 @@ function vertToLines({
       y2: yTop,
       active: vert.top,
       type: "vert",
-      glyphIndex,
+      graphemeIndex,
       property,
       subProp: "top",
       class: className ? `top ${className}` : undefined,
@@ -226,18 +226,18 @@ function vertToLines({
   );
   return lines;
 }
-function glyphDataToLines(
-  glyph: GlyphData,
-  half: GlyphHalf,
-  glyphIndex: number,
+function graphemeHalfToLines(
+  grapheme: Grapheme,
+  half: GraphemeHalf,
+  graphemeIndex: number,
 ) {
-  const data = glyph[half];
+  const data = grapheme[half];
   const lines: Line[] = [];
-  const xStart = glyphIndex * 100;
+  const xStart = graphemeIndex * 100;
   const xMin = Math.max(sWidth / 2, xStart);
   const xMax = Math.min(
-    numGlyphs.value * 100 - sWidth / 2,
-    (glyphIndex + 1) * 100,
+    numGraphemes.value * 100 - sWidth / 2,
+    (graphemeIndex + 1) * 100,
   );
   // const yTopBase = half === "bottom" ? vHMid.value : 0;
   const yTop = half === "bottom" ? inViewCTEnd.value : 0;
@@ -262,11 +262,11 @@ function glyphDataToLines(
   //   });
   // }
   // const yTop = half==='bottom'? props.centerline
-  if (glyphIndex === 0) {
+  if (graphemeIndex === 0) {
     lines.push(
       ...vertToLines({
         data,
-        glyphIndex,
+        graphemeIndex,
         property: "left",
         readonly: props.readonly,
         x: xMin,
@@ -279,7 +279,7 @@ function glyphDataToLines(
   lines.push(
     ...vertToLines({
       data,
-      glyphIndex,
+      graphemeIndex,
       property: "middle",
       readonly: props.readonly,
       x: xMid,
@@ -288,11 +288,11 @@ function glyphDataToLines(
       yTop,
     }),
   );
-  if (glyphIndex === 0 || glyphIndex !== numGlyphs.value - 1 || true) {
+  if (graphemeIndex === 0 || graphemeIndex !== numGraphemes.value - 1 || true) {
     lines.push(
       ...vertToLines({
         data,
-        glyphIndex,
+        graphemeIndex,
         property: "right",
         readonly: props.readonly,
         x: xMax,
@@ -310,7 +310,7 @@ function glyphDataToLines(
       y2: yMid,
       active: !!data?.x.bl,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "x",
       subProp: "bl",
     },
@@ -321,7 +321,7 @@ function glyphDataToLines(
       y2: yMid,
       active: !!data?.x.tl,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "x",
       subProp: "tl",
     },
@@ -332,7 +332,7 @@ function glyphDataToLines(
       y2: yBottom,
       active: !!data?.x.br,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "x",
       subProp: "br",
     },
@@ -343,7 +343,7 @@ function glyphDataToLines(
       y2: yTop,
       active: !!data?.x.tr,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "x",
       subProp: "tr",
     },
@@ -356,7 +356,7 @@ function glyphDataToLines(
       y2: yBottom,
       active: !!data?.tri.bl,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "tri",
       subProp: "bl",
     },
@@ -367,7 +367,7 @@ function glyphDataToLines(
       y2: yTop,
       active: !!data?.tri.tl,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "tri",
       subProp: "tl",
     },
@@ -378,7 +378,7 @@ function glyphDataToLines(
       y2: yMid,
       active: !!data?.tri.br,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "tri",
       subProp: "br",
     },
@@ -389,7 +389,7 @@ function glyphDataToLines(
       y2: yMid,
       active: !!data?.tri.tr,
       type: "diag",
-      glyphIndex,
+      graphemeIndex,
       property: "tri",
       subProp: "tr",
     },
@@ -397,14 +397,14 @@ function glyphDataToLines(
   return lines;
 }
 const topLines = computed(() => {
-  return glyphs.value.flatMap((glyph, i) => glyphDataToLines(glyph, "top", i));
-  // return glyphDataToLines(model.value, "top", 0);
+  return graphemes.value.flatMap((grapheme, i) =>
+    graphemeHalfToLines(grapheme, "top", i),
+  );
 });
 const bottomLines = computed(() => {
-  return glyphs.value.flatMap((glyph, i) =>
-    glyphDataToLines(glyph, "bottom", i),
+  return graphemes.value.flatMap((grapheme, i) =>
+    graphemeHalfToLines(grapheme, "bottom", i),
   );
-  // return glyphDataToLines(model.value, "bottom", 0);
 });
 const circles = computed(() => {
   const circles: {
@@ -412,115 +412,122 @@ const circles = computed(() => {
     cx: number;
     r: number;
     active: boolean;
-    glyphIndex: number;
+    graphemeIndex: number;
   }[] = [];
-  for (let glyphIndex = 0; glyphIndex < glyphs.value.length; ++glyphIndex) {
-    const xStart = glyphIndex * 100;
+  for (
+    let graphemeIndex = 0;
+    graphemeIndex < graphemes.value.length;
+    ++graphemeIndex
+  ) {
+    const xStart = graphemeIndex * 100;
     const xMin = Math.max(sWidth / 2, xStart);
     const xMax = Math.min(
-      numGlyphs.value * 100 - sWidth / 2,
-      (glyphIndex + 1) * 100,
+      numGraphemes.value * 100 - sWidth / 2,
+      (graphemeIndex + 1) * 100,
     );
     const xMid = (xMax + xMin) / 2;
     circles.push({
-      active: glyphs.value[glyphIndex].circle,
+      active: graphemes.value[graphemeIndex].circle,
       cx: xMid,
       cy: inViewCircleMid.value,
       r: inViewCircleHeight.value / 2,
-      glyphIndex,
+      graphemeIndex,
     });
   }
   return circles;
 });
 function toggleLine(half: "top" | "bottom", line: Line) {
   if (props.readonly) return;
-  const glyphs = model.value.slice();
-  const { glyphIndex } = line;
-  if (glyphIndex === model.value.length) {
-    if (newGlyphBase.value) {
-      glyphs.push(newGlyphBase.value);
+  const graphemes = model.value.slice();
+  const { graphemeIndex } = line;
+  if (graphemeIndex === model.value.length) {
+    if (newGraphemeBase.value) {
+      graphemes.push(newGraphemeBase.value);
     } else {
       return;
     }
   }
   if (line.type === "diag") {
-    const glyph = glyphs[glyphIndex];
-    glyphs[glyphIndex] = {
-      ...glyph,
+    const grapheme = graphemes[graphemeIndex];
+    graphemes[graphemeIndex] = {
+      ...grapheme,
       [half]: {
-        ...glyph[half],
+        ...grapheme[half],
         [line.property]: {
-          ...glyph[half][line.property],
-          [line.subProp]: !glyph[half][line.property][line.subProp],
+          ...grapheme[half][line.property],
+          [line.subProp]: !grapheme[half][line.property][line.subProp],
         },
       },
     };
   } else {
-    const glyph = glyphs[glyphIndex];
-    glyphs[glyphIndex] = {
-      ...glyph,
+    const grapheme = graphemes[graphemeIndex];
+    graphemes[graphemeIndex] = {
+      ...grapheme,
       [half]: {
-        ...glyph[half],
+        ...grapheme[half],
         [line.property]: {
-          ...glyph[half][line.property],
-          [line.subProp]: !glyph[half][line.property][line.subProp],
+          ...grapheme[half][line.property],
+          [line.subProp]: !grapheme[half][line.property][line.subProp],
         },
       },
     };
   }
-  const glyph = glyphs[glyphIndex];
-  const leftGlyph = glyphs[glyphIndex - 1];
-  if (leftGlyph && line.property === "left") {
-    glyphs[glyphIndex - 1] = setGlyphSideEqual(
-      leftGlyph,
+  const grapheme = graphemes[graphemeIndex];
+  const leftGrapheme = graphemes[graphemeIndex - 1];
+  if (leftGrapheme && line.property === "left") {
+    graphemes[graphemeIndex - 1] = setGraphemeSideEqual(
+      leftGrapheme,
       "right",
-      glyph,
+      grapheme,
       "left",
     );
   }
-  for (let i = glyphs.length - 1; i >= 0; --i) {
-    if (!glyphIsEmpty(glyphs[i], i !== 0 ? ["left"] : undefined)) {
+  for (let i = graphemes.length - 1; i >= 0; --i) {
+    if (!graphemeIsEmpty(graphemes[i], i !== 0 ? ["left"] : undefined)) {
       break;
     }
-    glyphs.splice(i, 1);
+    graphemes.splice(i, 1);
   }
-  if (glyphIndex >= glyphs.length) {
-    // Glyphs were removed - including the current edited one!
-    model.value = glyphs;
+  if (graphemeIndex >= graphemes.length) {
+    // graphemes were removed - including the current edited one!
+    model.value = graphemes;
     return;
   }
-  const rightGlyph = glyphs[glyphIndex + 1];
-  if (rightGlyph && line.property === "right") {
-    glyphs[glyphIndex + 1] = setGlyphSideEqual(
-      rightGlyph,
+  const rightGrapheme = graphemes[graphemeIndex + 1];
+  if (rightGrapheme && line.property === "right") {
+    graphemes[graphemeIndex + 1] = setGraphemeSideEqual(
+      rightGrapheme,
       "left",
-      glyph,
+      grapheme,
       "right",
     );
   }
-  glyphs[glyphIndex].hash = hashGrapheme(glyph);
+  graphemes[graphemeIndex].hash = hashGrapheme(grapheme);
 
-  model.value = glyphs;
+  model.value = graphemes;
 }
-function toggleCircle(glyphIndex: number) {
+function toggleCircle(graphemeIndex: number) {
   if (props.readonly) return;
-  const glyphs = model.value.slice();
-  if (glyphIndex === model.value.length) {
-    if (newGlyphBase.value) {
-      glyphs.push(newGlyphBase.value);
+  const graphemes = model.value.slice();
+  if (graphemeIndex === model.value.length) {
+    if (newGraphemeBase.value) {
+      graphemes.push(newGraphemeBase.value);
     } else {
       return;
     }
   }
-  const glyph = { ...glyphs[glyphIndex], circle: !glyphs[glyphIndex].circle };
-  glyph.hash = hashGrapheme(glyph);
-  model.value = glyphs.with(glyphIndex, glyph);
+  const grapheme = {
+    ...graphemes[graphemeIndex],
+    circle: !graphemes[graphemeIndex].circle,
+  };
+  grapheme.hash = hashGrapheme(grapheme);
+  model.value = graphemes.with(graphemeIndex, grapheme);
 }
 const centerlines = computed(() => {
   const lines: LineBase[] = [
     {
       x1: sWidth / 2,
-      x2: numGlyphs.value * 100 - sWidth / 2,
+      x2: numGraphemes.value * 100 - sWidth / 2,
       y1: inViewCTMid.value,
       y2: inViewCTMid.value,
     },
@@ -528,23 +535,23 @@ const centerlines = computed(() => {
   if (hasText.value) {
     lines.push({
       x1: sWidth / 2,
-      x2: numGlyphs.value * 100 - sWidth / 2,
+      x2: numGraphemes.value * 100 - sWidth / 2,
       y1: inViewCTBotMid.value,
       y2: inViewCTBotMid.value,
     });
   }
   // const xMin = 2 * sWidth;
-  const glyphs = model.value;
+  const graphemes = model.value;
   for (let i = 0; i < model.value.length; ++i) {
-    const { top, bottom } = glyphs[i];
+    const { top, bottom } = graphemes[i];
     const xStart = i * 100;
     const xMin = Math.max(sWidth / 2, xStart);
-    const xMax = Math.min(numGlyphs.value * 100 - sWidth / 2, (i + 1) * 100);
+    const xMax = Math.min(numGraphemes.value * 100 - sWidth / 2, (i + 1) * 100);
     const xMid = (xMax + xMin) / 2;
     const centerYMid = inViewCTMid; // 75 + inViewCTHeight / 2;
     const centerYTop = inViewCTStart; // 75;
-    const prevTop = glyphs[i - 1]?.top as GlyphHalfData | undefined;
-    const nextTop = glyphs[i + 1]?.top as GlyphHalfData | undefined;
+    const prevTop = graphemes[i - 1]?.top as GraphemeHalfData | undefined;
+    const nextTop = graphemes[i + 1]?.top as GraphemeHalfData | undefined;
 
     // const yTopBase = 0;
     // const yTop = yTopBase;
@@ -646,7 +653,7 @@ svg {
     <g class="top">
       <template
         v-for="line of topLines"
-        :key="`${line.glyphIndex}${line.property}${line.subProp}`"
+        :key="`${line.graphemeIndex}${line.property}${line.subProp}`"
       >
         <line
           v-if="!readonly"
@@ -691,7 +698,7 @@ svg {
     <g class="bottom">
       <template
         v-for="line of bottomLines"
-        :key="`${line.glyphIndex}${line.property}${line.subProp}`"
+        :key="`${line.graphemeIndex}${line.property}${line.subProp}`"
       >
         <line
           v-if="!readonly"
@@ -727,7 +734,7 @@ svg {
       ></line>
     </g>
     <g>
-      <template v-for="circle of circles" :key="circle.glyphIndex">
+      <template v-for="circle of circles" :key="circle.graphemeIndex">
         <circle
           v-if="!readonly"
           class="placeholder"
@@ -735,7 +742,7 @@ svg {
           :cx="circle.cx"
           :cy="circle.cy"
           :r="circle.r"
-          @click="toggleCircle(circle.glyphIndex)"
+          @click="toggleCircle(circle.graphemeIndex)"
         ></circle>
         <circle
           v-if="circle.active"

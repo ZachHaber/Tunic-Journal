@@ -152,6 +152,11 @@
   font-family: Georgia, "Times New Roman", Times, serif;
 }
 
+/* Remove the backdrop for the toasts if there isn't an interactive element in them! */
+.vt-backdrop-visible:not(:has(+ * .vt-buttons)) {
+  visibility: hidden;
+}
+
 /* body {
   margin: 0;
 } */

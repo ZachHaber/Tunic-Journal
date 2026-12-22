@@ -15,13 +15,14 @@ import type {
 import {
   displayDef,
   filterMap,
+  getColor,
   getDeep,
   toRouteLocation,
   zIgnore,
 } from "../utils";
 import Glyphs from "./editors/Glyphs.vue";
 import OrderSelect from "./editors/OrderSelect.vue";
-import WordCardDisplay from "./WordCardDisplay.vue";
+import WordTooltip from "./WordTooltip.vue";
 
 const { data: allWords } = useLiveQuery({
   defaultValue: [],
@@ -72,7 +73,7 @@ type OrderBy =
   | "id"
   | "updatedDate"
   | "createdDate"
-  | "glyphs.length";
+  | "graphemes.length";
 const orderBys = useStorage<{ dir: SortDir; value: OrderBy }[]>(
   "tj/words/orderBy",
   [{ value: "def.def", dir: "asc" }],
@@ -85,7 +86,7 @@ const orderByOptions: { value: OrderBy; title: string }[] = [
   { value: "id", title: "Creation Order" },
   { value: "createdDate", title: "Created Date" },
   { value: "updatedDate", title: "Updated Date" },
-  { value: "glyphs.length", title: "Length" },
+  { value: "graphemes.length", title: "Length" },
 ];
 const finalOrderBy = computed(() => {
   if (!orderBys.value.find((order) => order.value === "def.def")) {
@@ -234,9 +235,6 @@ const centerline = ref(true);
 .word {
   cursor: pointer;
 }
-:deep(.tooltip):has(.WordCardDisplay) {
-  padding: 0;
-}
 </style>
 <template>
   <div>
@@ -268,7 +266,7 @@ const centerline = ref(true);
             v-for="word of display.data"
             :key="`${word.id}${word.displayDefs.map((def) => def.def).join('|')}`"
           >
-            <VTooltip contentClass="tooltip" :eager="false">
+            <WordTooltip :word disablePointlessPopup>
               <template #activator="{ props }">
                 <VCard
                   v-bind="props"
@@ -286,15 +284,14 @@ const centerline = ref(true);
                   <VCardText
                     ><Glyphs
                       :centerline="centerline"
-                      :color="word.color"
-                      :modelValue="word.glyphs"
+                      :color="getColor(word.color)"
+                      :modelValue="word.graphemes"
                       :width="25"
                       readonly
                   /></VCardText>
                 </VCard>
               </template>
-              <WordCardDisplay :word="word" />
-            </VTooltip>
+            </WordTooltip>
           </template>
         </div>
       </template>

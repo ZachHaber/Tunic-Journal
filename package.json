@@ -14,6 +14,7 @@
     "@vueuse/core": "^15.1.0",
     "dayjs": "^1.11.23",
     "dexie": "^4.4.7",
+    "dexie-export-import": "^4.4.2",
     "lodash-es": "^4.18.1",
     "open-props": "^1.7.23",
     "type-fest": "^6.0.3",

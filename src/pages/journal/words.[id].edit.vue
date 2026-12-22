@@ -6,7 +6,7 @@ import { db } from "../../db.ts";
 import EditWord from "../../components/editors/EditWord.vue";
 import type {
   Candidate,
-  GlyphData,
+  Grapheme,
   GlyphWord,
   Phrase,
   Word,
@@ -68,10 +68,10 @@ watch([word, isLoading], ([word, isLoading]) => {
 });
 const wordsByHash = computed(() => new Map<string, GlyphWord>());
 
-function onUpdateGraphemes(graphemes: GlyphData[]) {
+function onUpdateGraphemes(graphemes: Grapheme[]) {
   if (!editWord.value) return;
   const hash = hashWord(graphemes);
-  editWord.value.glyphs = graphemes;
+  editWord.value.graphemes = graphemes;
   editWord.value.hash = hash;
 }
 
@@ -266,7 +266,6 @@ async function onSubmit(saveAs = false) {
         />
         <VSpacer />
       </VCardTitle>
-      <!-- v-model:glyphs="editWord.glyphs" -->
       <EditWord
         v-if="editWord"
         :id="editWord.id"
@@ -276,8 +275,8 @@ async function onSubmit(saveAs = false) {
         v-model:definitions="editWord.defs"
         @update:definitions="onUpdateDefinitions"
         v-model:pages="editWord.pages"
-        :glyphs="editWord.glyphs"
-        @update:glyphs="onUpdateGraphemes"
+        :graphemes="editWord.graphemes"
+        @update:graphemes="onUpdateGraphemes"
         :wordsByHash="wordsByHash"
         @removeDefinition="removeDefinition"
         @updateDefinition="updateDefinition"
