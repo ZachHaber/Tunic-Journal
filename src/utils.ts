@@ -1,4 +1,4 @@
-import type { Get, Paths } from "type-fest";
+import type { ExtractValues, Get, Paths } from "type-fest";
 import type {
   Candidate,
   DiagLine,
@@ -831,6 +831,129 @@ export function ensureArray<T>(v: T | T[] | null | undefined): T[] {
   if (v == null) return [];
   return Array.isArray(v) ? v : [v];
 }
+
+function jaccardIndex(a: string, b: string): number {
+  if (a.length === 0 || b.length === 0) {
+    return 0;
+  }
+
+  const aCodePoints = new Set(
+    Array.from(a.toLowerCase(), (c) => c.codePointAt(0)),
+  );
+  const bCodePoints = new Set();
+  const intersection = new Set();
+
+  for (let i = 0; i < b.length; i++) {
+    const bc = b[i].toLowerCase().codePointAt(0);
+    bCodePoints.add(bc);
+    if (aCodePoints.has(bc)) {
+      intersection.add(bc);
+    }
+  }
+
+  return (
+    intersection.size /
+    (aCodePoints.size + bCodePoints.size - intersection.size)
+  );
+}
+function levenshtein(searchTerm: string, sourceString: string): number {
+  const stLength = searchTerm.length;
+  const srcLength = sourceString.length;
+
+  if (stLength === 0) {
+    return srcLength;
+  }
+
+  if (srcLength === 0) {
+    return stLength;
+  }
+
+  const st = searchTerm.toLowerCase();
+  const ss = sourceString.toLowerCase();
+
+  if (st === ss) {
+    return 0;
+  }
+
+  const matrix = new Array<number>(stLength + 1);
+
+  for (let i = 0; i <= stLength; i++) {
+    matrix[i] = i;
+  }
+
+  for (let j = 1; j <= srcLength; j++) {
+    let previous = matrix[0];
+    matrix[0] = j;
+
+    for (let i = 1; i <= stLength; i++) {
+      const current = matrix[i];
+      if (st[i - 1].codePointAt(0) === ss[j - 1].codePointAt(0)) {
+        matrix[i] = previous;
+      } else {
+        matrix[i] = Math.min(previous, matrix[i], matrix[i - 1]) + 1;
+      }
+      previous = current;
+    }
+  }
+
+  return matrix[stLength];
+}
+type PropertyOrIteratee<T extends object, RT> =
+  | keyof ExtractValues<T, RT>
+  | ((item: T) => RT);
+
+// const maxJaccard = 0.5;
+// const minLevenshtein = 5;
+/**
+ *
+ * @param searchTerm
+ * @param source
+ * @param top
+ * @returns
+ * @author https://nadeem-jamali.dev/blogs/2023/12/sorting-by-search-ranking-score-part-2/
+ */
+export function hybridSearch<
+  T extends string | object,
+  K extends T extends object ? PropertyOrIteratee<T, string> : undefined,
+>(searchTerm: string, source: T[], top: number, iteratee: K): T[] {
+  const jaccardResult = filterMap(source, (item) => {
+    const text =
+      typeof item === "string" || !iteratee
+        ? (item as string)
+        : typeof iteratee === "function"
+          ? iteratee(item)
+          : item[iteratee];
+    const score = jaccardIndex(searchTerm, text);
+    // if (score < maxJaccard) return zIgnore;
+    return {
+      item,
+      text,
+      score,
+    };
+  });
+
+  const sortedJaccardResult = jaccardResult.sort((a, b) => {
+    return b.score - a.score;
+  });
+
+  const topJaccardResult = filterMap(
+    sortedJaccardResult.slice(0, top),
+    (item) => {
+      const score = levenshtein(searchTerm, item.text);
+      // if (score > minLevenshtein) return zIgnore;
+      return {
+        item: item.item,
+        // levenshtein is descending order!
+        score,
+      };
+    },
+  ).sort((a, b) => {
+    return a.score - b.score;
+  });
+
+  return topJaccardResult.map((item) => item.item);
+}
+
 // #endregion helper utils
 
 export function downloadFile(blob: Blob, filename: string) {

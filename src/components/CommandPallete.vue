@@ -9,10 +9,10 @@ import {
   filterMap,
   getColor,
   glyphMime,
-  hashGraphemesRegex,
   hashRegex,
   hashSimilarity,
   hashWord,
+  hybridSearch,
   invertHashGraphemes,
   toRouteLocation,
   zIgnore,
@@ -64,13 +64,10 @@ type PalleteItem = VCommandPaletteItem &
     | { type: "subheader" }
     | { type: "divider" }
   );
-// const searchGraphemes = ref<Grapheme[]>([]);
 const searchHash = computed(() =>
   searchGraphemes.value.map((grapheme) => grapheme.hash).join("|"),
 );
-const searchHashRegex = computed(() =>
-  hashGraphemesRegex(searchGraphemes.value),
-);
+
 const glyphOptions = computed(() =>
   glyphs.value.map(
     (glyph): PalleteItem & { type: "item"; subtype: "glyph" } => ({
@@ -89,9 +86,13 @@ const glyphOptions = computed(() =>
 );
 const filteredGlyphs = computed(() => {
   if (!open.value) return [];
-  const maxItems = 10;
+  const maxItems = 5;
   let filteredItems = glyphOptions.value;
   if (search.value) {
+    if (search.value && !searchHash.value) {
+      // Override this case with a more specific search functionality
+      return hybridSearch(search.value, filteredItems, maxItems, "title");
+    }
     const lowerSearch = search.value.toLowerCase();
     filteredItems = filteredItems.filter((opt) => {
       if (!opt.title) return false;
@@ -110,12 +111,6 @@ const filteredGlyphs = computed(() => {
     }).sort((a, b) => a.score - b.score);
     filteredItems = items.map((row) => row.item);
   }
-  // if (searchHashRegex.value) {
-  //   const regex = new RegExp(searchHashRegex.value);
-  //   filteredItems = filteredItems.filter((opt) => {
-  //     return regex.test(opt.glyph.hash);
-  //   });
-  // }
   return filteredItems.slice(0, maxItems);
 });
 const phraseOptions = computed(() =>
@@ -137,20 +132,33 @@ const phraseOptions = computed(() =>
 );
 const filteredPhrases = computed(() => {
   if (!open.value) return [];
-  const maxItems = 10;
+  const maxItems = 5;
   let filteredItems = phraseOptions.value;
   if (search.value) {
+    if (search.value && !searchHash.value) {
+      // Override this case with a more specific search functionality
+      return hybridSearch(search.value, filteredItems, maxItems, "title");
+    }
     const lowerSearch = search.value.toLowerCase();
     filteredItems = filteredItems.filter((opt) => {
       if (!opt.title) return false;
       return opt.title.toLowerCase().includes(lowerSearch);
     });
   }
-  if (searchHashRegex.value) {
-    const regex = new RegExp(searchHashRegex.value);
-    filteredItems = filteredItems.filter((opt) => {
-      return opt.phrase.wordHashes.some((hash) => regex.test(hash));
-    });
+  if (searchHash.value) {
+    const analysis = analyzeHashForSimilarity(searchHash.value);
+    const items = filterMap(filteredItems, (item) => {
+      const score = item.phrase.wordHashes.reduce((min, hash) => {
+        if (hash[0] === "t") return min;
+        return Math.min(min, hashSimilarity(hash, analysis));
+      }, Number.MAX_SAFE_INTEGER);
+      if (score === Number.MAX_SAFE_INTEGER) return zIgnore;
+      return {
+        item,
+        score,
+      };
+    }).sort((a, b) => a.score - b.score);
+    filteredItems = items.map((row) => row.item);
   }
   return filteredItems.slice(0, maxItems);
 });
