@@ -20,6 +20,8 @@ import {
   emptyGraphemeHash,
   filterMap,
   formTranslation,
+  glyphMime,
+  hashRegex,
   hashWord,
   invertHashGraphemes,
   iteratorFilterMap,
@@ -34,6 +36,7 @@ import type {
 import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import PageSelect from "./editors/PageSelect.vue";
 import EditWord from "./editors/EditWord.vue";
+import Glyphs from "./editors/Glyphs.vue";
 
 const {
   fullPhrase,
@@ -881,6 +884,20 @@ function duplicateWord() {
     updatedDate: new Date().toISOString(),
   });
 }
+
+async function paste() {
+  if (word.value.type !== "glyph") return;
+  const [item] = await navigator.clipboard.read();
+  if (!item) return;
+  if (item.types.includes(glyphMime)) {
+    const result = await item.getType(glyphMime).then((blob) => blob.text());
+    if (hashRegex.test(result)) {
+      onUpdateWord(invertHashGraphemes(result));
+    } else {
+      toast.error(`Invalid glyph pasted! ${result}`);
+    }
+  }
+}
 </script>
 <style scoped>
 .title {
@@ -1018,6 +1035,16 @@ function duplicateWord() {
             ><VIcon>mdi-content-duplicate</VIcon></VBtn
           >
         </template>
+        <VSpacer />
+        <VBtn
+          density="compact"
+          icon
+          title="Paste over Current Glyph"
+          v-if="word.type === 'glyph'"
+          :disabled="!word.graphemes.length"
+          @click="paste"
+          ><VIcon>mdi-content-paste</VIcon></VBtn
+        >
       </VCardActions>
       <div class="word">
         <EditWord

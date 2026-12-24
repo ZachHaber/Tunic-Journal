@@ -139,6 +139,8 @@ export function setGraphemeSideEqual(
 const halves = ["top", "bottom"] as const;
 export const emptyHash = "0000000000000000-";
 export const emptyGraphemeHash = "0000000000000000-|0000000000000000-";
+export const hashRegex = /^(?:(?:^|\|)[01]{16}[c-]\|[01]{16}[c-])+$/;
+export const glyphMime = "web text/glyph";
 // v:1234 =>
 //   1|  |3
 //   2|  |4

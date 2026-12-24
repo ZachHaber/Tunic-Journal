@@ -1,5 +1,5 @@
 <script setup lang="tsx">
-import { computed } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import type {
   DiagLine,
   Grapheme,
@@ -9,10 +9,13 @@ import type {
 } from "../../types";
 import {
   getInitialGrapheme,
+  glyphMime,
   graphemeIsEmpty,
   hashGrapheme,
+  hashWord,
   setGraphemeSideEqual,
 } from "../../utils";
+import { toast } from "../../helpers";
 
 const props = withDefaults(
   defineProps<{
@@ -594,6 +597,25 @@ const centerlines = computed(() => {
   }
   return lines;
 });
+const svgRef = useTemplateRef("glyph");
+const copiedOpen = ref(false);
+async function handleRightClick(ev: PointerEvent) {
+  if (!graphemes.value.length) return;
+  if (ev.ctrlKey || ev.altKey || ev.shiftKey) return;
+  try {
+    ev.preventDefault();
+    await navigator.clipboard.write([
+      new ClipboardItem({ [glyphMime]: hashWord(graphemes.value) }),
+    ]);
+    copiedOpen.value = true;
+    setTimeout(() => {
+      copiedOpen.value = false;
+    }, 1000);
+  } catch (error) {
+    console.error(error);
+    toast.error("Failed to copy glyph");
+  }
+}
 </script>
 <style scoped>
 line {
@@ -619,6 +641,7 @@ circle {
   --s-width: calc(var(--s-width-base) * 1.5 * var(--s-width-mult));
   opacity: 0.5;
   stroke: var(--placeholder);
+  cursor: pointer;
   &:hover {
     stroke: var(--placeholder-hover);
     z-index: 5;
@@ -640,7 +663,17 @@ svg {
 }
 </style>
 <template>
+  <VTooltip
+    v-if="svgRef && copiedOpen"
+    :eager="false"
+    :target="svgRef"
+    :modelValue="copiedOpen"
+  >
+    Copied
+  </VTooltip>
   <svg
+    v-bind="$attrs"
+    ref="glyph"
     class="glyph"
     :viewBox="`0 0 ${viewPortWidth} ${viewPortHeight}`"
     :style="{
@@ -649,6 +682,7 @@ svg {
       '--s-width-base': sWidth,
       color,
     }"
+    @contextmenu="handleRightClick"
   >
     <g class="top">
       <template

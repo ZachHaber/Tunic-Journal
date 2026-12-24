@@ -1,5 +1,5 @@
 <script setup lang="tsx">
-import { computed, ref } from "vue";
+import { computed, ref, watchEffect } from "vue";
 import type { Grapheme, GlyphWord, ReplaceWordEvent } from "../../types";
 import {
   analyzeHashForSimilarity,
@@ -7,14 +7,18 @@ import {
   filterMap,
   getColor,
   getInitialGrapheme,
+  glyphMime,
   graphemeIsEmpty,
+  hashRegex,
   hashSimilarity,
+  invertHashGraphemes,
   zIgnore,
 } from "../../utils";
 import Glyphs from "./Glyphs.vue";
 import { useLiveQuery } from "../../queries/dexieVue.ts";
 import { db } from "../../db.ts";
 import WordTooltip from "../WordTooltip.vue";
+import { toast } from "../../helpers.ts";
 const props = defineProps<{
   centerline: boolean;
   hidePlaceholders?: boolean;
@@ -172,6 +176,31 @@ function shift(direction: "left" | "right", half: "top" | "bottom") {
   }
   graphemes.value = updatedGraphemes;
 }
+watchEffect((cleanup) => {
+  const controller = new AbortController();
+  document.addEventListener(
+    "paste",
+    async (ev) => {
+      if (ev.defaultPrevented) return;
+      const [item] = await navigator.clipboard.read();
+      if (!item) return;
+      if (item.types.includes(glyphMime)) {
+        const result = await item
+          .getType(glyphMime)
+          .then((blob) => blob.text());
+        if (hashRegex.test(result)) {
+          graphemes.value = invertHashGraphemes(result);
+        } else {
+          toast.error(`Invalid glyph pasted! ${result}`);
+        }
+      }
+    },
+    { signal: controller.signal },
+  );
+  cleanup(() => {
+    controller.abort();
+  });
+});
 </script>
 <style lang="css" scoped>
 .word {
