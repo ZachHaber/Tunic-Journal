@@ -741,7 +741,7 @@ async function submit() {
           pages: toRaw(pages.value),
           centerline: centerline.value,
           context: context.value?.trim() || undefined,
-          categories: [],
+          categories: toRaw(categories.value),
           translation,
           translations: translationList,
           colors: colorsList,
