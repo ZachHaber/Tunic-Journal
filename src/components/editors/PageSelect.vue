@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
+import type { VAutocomplete } from "vuetify/components";
+import { useAutocompleteClickOutside } from "../../utils/hooks";
 
 const pages = defineModel<number[]>({ required: true });
 const search = ref("");
@@ -21,10 +23,24 @@ const pageItems = computed(() => {
 function onPagesChange(newValue: number[]) {
   pages.value = newValue.toSorted((a, b) => a - b);
 }
+const inputRef = useTemplateRef<VAutocomplete>("input");
+function addPage(page: number | undefined) {
+  if (page == null) return;
+  if (Number.isNaN(page)) return;
+  if (pages.value.includes(page)) return;
+  onPagesChange(pages.value.concat(page));
+}
+const attrs = useAutocompleteClickOutside({
+  search,
+  inputRef,
+  items: pageItems,
+  addItem: addPage,
+});
 </script>
 <style lang="css" scoped></style>
 <template>
   <VAutocomplete
+    ref="input"
     label="Pages"
     :items="pageItems"
     multiple
@@ -41,6 +57,8 @@ function onPagesChange(newValue: number[]) {
     density="compact"
     autocomplete="off"
     inputmode="numeric"
+    closeOnInputClick
+    v-bind="attrs"
   >
   </VAutocomplete>
 </template>

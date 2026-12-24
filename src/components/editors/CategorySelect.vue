@@ -2,6 +2,7 @@
 import { computed, ref } from "vue";
 import { db } from "../../db";
 import { useLiveQuery } from "../../queries/dexieVue";
+import type { VAutocomplete } from "vuetify/components";
 const props = withDefaults(
   defineProps<{
     table: "phrases" | "words";
@@ -12,7 +13,7 @@ const props = withDefaults(
   }>(),
   { label: "Categories", property: "categories" },
 );
-const value = defineModel<Single extends true ? string | null : string[]>({
+const modelValue = defineModel<Single extends true ? string | null : string[]>({
   required: true,
 });
 const { data: categories, isLoading: categoriesLoading } = useLiveQuery({
@@ -41,6 +42,26 @@ const categoryItems = computed(() => {
   }
   return allCategories.value.concat(categorySearch.value);
 });
+// const inputRef = useTemplateRef<VAutocomplete>("input");
+// const attrs = useAutocompleteClickOutside({
+//   search: categorySearch,
+//   inputRef,
+//   items: categoryItems,
+//   addItem(item) {
+//     if (props.single) {
+//       const model = modelValue as ModelRef<string | null>;
+//       if (model.value?.toLowerCase() !== item.toLowerCase()) {
+//         model.value = item;
+//       }
+//     } else {
+//       const model = modelValue as ModelRef<string[]>;
+//       const lowerItem = item.toLowerCase();
+//       if (!model.value.some((value) => value.toLowerCase() === lowerItem)) {
+//         model.value = model.value.concat(item);
+//       }
+//     }
+//   },
+// });
 </script>
 <style lang="css" scoped></style>
 <template>
@@ -53,7 +74,7 @@ const categoryItems = computed(() => {
     autoSelectFirst
     clearOnSelect
     variant="filled"
-    v-model="value"
+    v-model="modelValue"
     hideDetails
     chips
     closableChips

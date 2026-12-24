@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from "vue";
+import { computed, ref, useTemplateRef } from "vue";
 import type { Candidate, GlyphWord, ReplaceWordEvent } from "../../types";
 import { useLiveQuery } from "../../queries/dexieVue";
 import { db } from "../../db";
@@ -7,6 +7,8 @@ import { displayDef, filterMap, parseDefinition, zIgnore } from "../../utils";
 import Glyphs from "./Glyphs.vue";
 import CategorySelect from "./CategorySelect.vue";
 import { toast } from "../../helpers.ts";
+import { useAutocompleteClickOutside } from "../../utils/hooks.ts";
+import { VAutocomplete } from "vuetify/components";
 
 const props = withDefaults(
   defineProps<{
@@ -86,7 +88,7 @@ export type CandidatePlus = Candidate & { word: GlyphWord };
 type CandidateItem =
   | (Candidate & Partial<Omit<CandidatePlus, keyof Candidate>>)
   | CandidatePlus;
-async function addDefinition(newDefs: CandidateItem[]) {
+function addDefinition(newDefs: CandidateItem[]) {
   const overrideValue = newDefs.find(
     (value): value is CandidatePlus => !!value.word,
   );
@@ -130,6 +132,7 @@ async function addDefinition(newDefs: CandidateItem[]) {
     index: undefined,
   };
 }
+
 function removeDefinition(index: number) {
   if (index >= modelValue.value.length || index < 0) return;
   const def = modelValue.value[index];
@@ -175,6 +178,19 @@ const defItems = computed((): CandidateItem[] => {
     return extant;
   }
   return [{ ...def }, ...extant];
+});
+const inputRef = useTemplateRef<VAutocomplete>("input");
+const attrs = useAutocompleteClickOutside({
+  search: defInput,
+  inputRef,
+  items: defItems,
+  addItem(item) {
+    if (item.word && item.word.id === props.wordId) return;
+    if (!item.word && modelValue.value.some((def) => def.def === item.def)) {
+      return;
+    }
+    addDefinition(modelValue.value.concat(item));
+  },
 });
 function onUpdate() {
   const obj = updateObj.value;
@@ -255,6 +271,8 @@ const getChipProps = (index: number) => {
 </style>
 <template>
   <VAutocomplete
+    ref="input"
+    v-bind="attrs"
     label="Definitions"
     hideDetails
     name="definition"
