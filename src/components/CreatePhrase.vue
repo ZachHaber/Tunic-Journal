@@ -21,6 +21,7 @@ import {
   filterMap,
   formTranslation,
   hashWord,
+  invertHashGraphemes,
   iteratorFilterMap,
   zIgnore,
 } from "../utils.ts";
@@ -38,10 +39,12 @@ const {
   fullPhrase,
   returnTo,
   defaultIsPhrase = false,
+  defaultGlyphHash,
 } = defineProps<{
   fullPhrase?: FullPhrase;
   returnTo?: RouteLocationRaw;
   defaultIsPhrase?: boolean;
+  defaultGlyphHash?: string;
 }>();
 
 const router = useRouter();
@@ -54,7 +57,12 @@ const isPhrase = ref(!!fullPhrase?.id || defaultIsPhrase);
  * by negative id for new words
  */
 const wordData = ref(
-  new Map<number | string, GlyphWord>([[-1, getInitialWord("glyph", -1)]]),
+  new Map<number | string, GlyphWord>([
+    [
+      -1,
+      getInitialWord("glyph", -1, invertHashGraphemes(defaultGlyphHash ?? "")),
+    ],
+  ]),
 );
 // const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
 const pages = ref<number[]>(fullPhrase?.pages.slice() ?? []);
@@ -76,7 +84,7 @@ const wordList = ref<
     id: -1,
     originalId: -1,
     type: "glyph",
-    hash: "",
+    hash: wordData.value.get(-1)?.hash ?? "",
     data: { color: undefined, translations: {} },
   },
 ]);
@@ -209,6 +217,7 @@ function getNextId(): number {
 function getInitialWord<T extends WordType>(
   type: T,
   id?: number,
+  graphemes: Grapheme[] = [],
 ): Word & { type: T } {
   id ??= getNextId();
   const similar = {
@@ -219,14 +228,14 @@ function getInitialWord<T extends WordType>(
   switch (type) {
     case "glyph":
       return {
-        hash: "",
+        hash: graphemes.map((grapheme) => grapheme.hash).join("|"),
         ...similar,
         defs: [],
         context: "",
         pages: [],
         categories: [],
         type,
-        graphemes: [],
+        graphemes,
       } as Word & { type: "glyph" & T };
     case "text":
       return {
@@ -314,7 +323,11 @@ async function reset({
     resetToFullPhrase(fullPhrase);
   } else {
     wordEditIndex.value = 0;
-    const word = getInitialWord("glyph");
+    const word = getInitialWord(
+      "glyph",
+      undefined,
+      invertHashGraphemes(defaultGlyphHash ?? ""),
+    );
     wordData.value.clear();
     wordData.value.set(word.id, word);
     wordList.value = [
@@ -857,11 +870,8 @@ function duplicateWord() {
   wordData.value.set(id, {
     graphemes: structuredClone(deepToRaw(word.graphemes)),
     hash: word.hash,
-    // TODO: check if this should be duplicated with the word?
     color: word.color,
-    // TODO: check if this should be duplicated with the word?
     categories: [],
-    // TODO: check if this should be duplicated with the word?
     defs: [],
     id,
     pages: [],
@@ -934,7 +944,13 @@ function duplicateWord() {
     <VCardTitle class="title">
       {{ fullPhrase ? "Update" : "Create" }} {{ isPhrase ? "Phrase" : "Word" }}
       <VSpacer />
-      <VBtn @click="reset()">Reset</VBtn>
+      <VBtn @click="reset()"
+        >Reset<template v-if="defaultGlyphHash">
+          to &nbsp;<Glyphs
+            :centerline
+            :modelValue="defaultGlyph"
+            :width="15" /></template
+      ></VBtn>
       <VSpacer />
       <VBtn
         @click="convertToPhrase()"

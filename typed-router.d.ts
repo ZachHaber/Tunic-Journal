@@ -19,11 +19,13 @@ import type {
 } from 'vue-router/experimental'
 
 // Custom route params parsers
+type Param_hash = _ExtractParamParserType<typeof import('./src/params/hash.ts').parser>
 type Param_type = _ExtractParamParserType<typeof import('./src/params/type.ts').parser>
 
 declare module 'vue-router' {
   interface TypesConfig {
     _ParamParsers: {
+      'hash': { type: Param_hash }
       'type': { type: Param_type }
     }
     RouteNamedMap: import('vue-router/auto-routes').RouteNamedMap
@@ -46,8 +48,8 @@ declare module 'vue-router/auto-routes' {
     'Create': RouteRecordInfo<
       'Create',
       '/create',
-      { 'type'?: Exclude<Param_type, unknown[]> | undefined },
-      { 'type': Exclude<Param_type, unknown[]> | undefined },
+      { 'glyph'?: Exclude<Param_hash, unknown[]> | undefined, 'type'?: Exclude<Param_type, unknown[]> | undefined },
+      { 'glyph': Exclude<Param_hash, unknown[]> | undefined, 'type': Exclude<Param_type, unknown[]> | undefined },
       | never
     >,
     'Journal': RouteRecordInfo<

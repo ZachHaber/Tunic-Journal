@@ -8,11 +8,16 @@ definePage({
   params: {
     query: {
       type: "type",
+      /**
+       * The initial glyph to start the creation off with!
+       */
+      glyph: "hash",
     },
   },
 });
 const route = useRoute("Create");
 const type = computed(() => route.params.type);
+const glyph = computed(() => route.params.glyph ?? undefined);
 </script>
 <style lang="css" scoped></style>
 <template>
@@ -29,6 +34,9 @@ const type = computed(() => route.params.type);
           : undefined
       "
     ></MainHeader>
-    <CreatePhrase :defaultIsPhrase="route.params.type === 'phrases'" />
+    <CreatePhrase
+      :defaultIsPhrase="route.params.type === 'phrases'"
+      :defaultGlyphHash="glyph"
+    />
   </div>
 </template>

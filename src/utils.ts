@@ -255,9 +255,10 @@ export function hashGrapheme(grapheme: Grapheme): string {
   return hash;
 }
 export function invertHashGraphemes(hash: string): Grapheme[] {
+  const graphemes: Grapheme[] = [];
+  if (!hash) return graphemes;
   const sectionHashes = hash.split("|");
   const halfOffset = 8;
-  const graphemes: Grapheme[] = [];
   for (let i = 0; i < sectionHashes.length; i += 2) {
     const grapheme = getInitialGrapheme();
     for (let sectionIdx = 0; sectionIdx < 2; ++sectionIdx) {
