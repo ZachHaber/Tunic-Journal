@@ -2,12 +2,13 @@
 import { computed, ref } from "vue";
 import type { Grapheme, GlyphWord, ReplaceWordEvent } from "../../types";
 import {
+  analyzeHashForSimilarity,
   applyGraphemeSideHalf,
   filterMap,
   getColor,
   getInitialGrapheme,
   graphemeIsEmpty,
-  hashGraphemesRegex,
+  hashSimilarity,
   zIgnore,
 } from "../../utils";
 import Glyphs from "./Glyphs.vue";
@@ -33,6 +34,10 @@ const wordHash = computed(() => {
   return graphemes.value.map((grapheme) => grapheme.hash).join("|");
 });
 
+const wordHashAnalysis = computed(() =>
+  analyzeHashForSimilarity(wordHash.value),
+);
+
 const relevantGlyphs = computed(() => {
   const data = graphemes.value;
   if (!data.length) return [];
@@ -40,26 +45,21 @@ const relevantGlyphs = computed(() => {
   // if shifted by half, then verts shifted over,
   // but diags/tri shifted and swapped
   // If circle exists, cannot shift by half!
-  const query = new RegExp(hashGraphemesRegex(data));
   return filterMap(allGlyphs.value, (word) => {
-    const match = word.hash.match(query);
-    if (!match) return zIgnore;
-    // Skip the current word - its already there!
+    const score = hashSimilarity(word.hash, wordHashAnalysis.value);
+    if (score === Number.MAX_SAFE_INTEGER) return zIgnore;
+    // // Skip the current word - its already there!
     if (word.hash === wordHash.value) return zIgnore;
     return {
-      word,
-      match,
-      numExtras: match.reduce((count, cur, index) => {
-        if (index === 0) return count;
-        return count + (cur ? 1 : 0);
-      }, 0),
+      item: word,
+      score,
     };
   }).sort((a, b) => {
-    return a.numExtras - b.numExtras;
+    return a.score - b.score;
   });
 });
 const predictions = computed(() => {
-  return relevantGlyphs.value.slice(0, 5).map(({ word }) => word);
+  return relevantGlyphs.value.slice(0, 5).map(({ item }) => item);
 });
 // watchEffect(() => {
 //   console.log(relevantGlyphs.value);

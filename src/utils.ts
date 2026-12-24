@@ -348,6 +348,226 @@ export function hashGraphemesRegex(graphemes: Grapheme[]): string {
   if (firstValueIdx == null || lastValueIdx == null) return "";
   return hashes.slice(firstValueIdx, lastValueIdx + 1).join("\\|");
 }
+const charsPerHalpheme = 17;
+/**
+ * The index between top/bottom in a halpheme
+ */
+const halphemeTopBottomIndex = 8;
+
+function halphemesLength(numHalphemes: number): number {
+  if (numHalphemes === 0) return 0;
+  return charsPerHalpheme + (charsPerHalpheme + 1) * (numHalphemes - 1);
+}
+function indexToHalphemeIndex(index: number): number {
+  if (index < charsPerHalpheme) return 0;
+  return Math.floor((index - charsPerHalpheme) / (charsPerHalpheme + 1));
+}
+function halphemeIndexToIndex(halphemeIndex: number, index: number = 0) {
+  if (index > charsPerHalpheme)
+    throw RangeError(`index out of range 0-17: ${index}`);
+  const start = halphemesLength(halphemeIndex);
+  return start + (halphemeIndex ? 1 : 0) + index;
+}
+
+export interface HashSimilarityAnalysis {
+  firstHalpheme: number;
+  /**
+   * Inclusive
+   */
+  lastHalpheme: number;
+  activeTop: number;
+  activeBottom: number;
+  activeIndices: Set<number>;
+  numHalphemes: number;
+  numActiveHalphemes: number;
+  edgesToSkip: Set<number>;
+}
+export function analyzeHashForSimilarity(
+  searchHash: string,
+): HashSimilarityAnalysis {
+  const numHalphemes =
+    searchHash.length === 0 ? 0 : indexToHalphemeIndex(searchHash.length) + 1;
+  if (halphemesLength(numHalphemes) !== searchHash.length)
+    throw TypeError("Invalid Hash!");
+  const result: HashSimilarityAnalysis = {
+    numHalphemes,
+    firstHalpheme: numHalphemes,
+    lastHalpheme: 0,
+    activeTop: 0,
+    activeBottom: 0,
+    activeIndices: new Set(),
+    numActiveHalphemes: 0,
+    edgesToSkip: new Set(),
+  };
+  if (!numHalphemes) return result;
+  let lastHalphemeHadNonEdge = false;
+  for (let i = 0; i < numHalphemes; ++i) {
+    let hasNonEdge = false;
+    for (let j = 0; j < charsPerHalpheme; ++j) {
+      const idx = halphemeIndexToIndex(i, j);
+      if (searchHash[idx] === "1" || searchHash[idx] === "c") {
+        if (
+          result.firstHalpheme === numHalphemes ||
+          result.firstHalpheme === i
+        ) {
+          if (
+            i !== numHalphemes - 1 &&
+            (j === 2 ||
+              j === 3 ||
+              j === 2 + halphemeTopBottomIndex ||
+              j === 3 + halphemeTopBottomIndex)
+          ) {
+          } else {
+            hasNonEdge = true;
+          }
+        } else {
+          // After the first active Halpheme
+          if (
+            j === 0 ||
+            j === 1 ||
+            j === 0 + halphemeTopBottomIndex ||
+            j === 1 + halphemeTopBottomIndex
+          ) {
+            // The left side is active!
+          } else {
+            hasNonEdge = true;
+          }
+        }
+        if (j < halphemeTopBottomIndex) {
+          ++result.activeTop;
+        } else {
+          ++result.activeBottom;
+        }
+        if (result.firstHalpheme === numHalphemes) {
+          result.firstHalpheme = i;
+        }
+        result.activeIndices.add(
+          halphemeIndexToIndex(i - result.firstHalpheme, j),
+        );
+        result.lastHalpheme = i;
+      }
+    }
+    if (!hasNonEdge && result.firstHalpheme === i) {
+      ++result.firstHalpheme;
+      result.activeIndices.clear();
+      result.activeBottom = 0;
+      result.activeTop = 0;
+    }
+    if (i === result.lastHalpheme) {
+      lastHalphemeHadNonEdge = hasNonEdge;
+    }
+  }
+  if (!lastHalphemeHadNonEdge) {
+    const prevLast = result.lastHalpheme--;
+    const start = halphemeIndexToIndex(prevLast);
+    const edges = [
+      start,
+      start + 1,
+      start + halphemeTopBottomIndex,
+      start + 1 + halphemeTopBottomIndex,
+    ];
+    for (const edge of edges) {
+      if (result.activeIndices.has(edge)) {
+        result.activeIndices.delete(edge);
+        if (edge < halphemeTopBottomIndex) {
+          --result.activeTop;
+        } else {
+          --result.activeBottom;
+        }
+      }
+    }
+  }
+  for (let i = result.firstHalpheme + 1; i <= result.lastHalpheme; ++i) {
+    const start = halphemeIndexToIndex(i);
+    for (const propertyIdx of Object.values(leftProperties.left.properties)) {
+      result.edgesToSkip.add(start + propertyIdx);
+    }
+  }
+  result.numActiveHalphemes = result.lastHalpheme - result.firstHalpheme + 1;
+  return result;
+}
+
+export function hashSimilarity(
+  hash: string,
+  searchHash: string | HashSimilarityAnalysis,
+): number {
+  let analysis: HashSimilarityAnalysis;
+  if (typeof searchHash === "string") {
+    if (!searchHash) return Number.MAX_SAFE_INTEGER;
+    analysis = analyzeHashForSimilarity(searchHash);
+  } else {
+    analysis = searchHash;
+  }
+  const {
+    activeBottom,
+    activeIndices,
+    activeTop,
+    numActiveHalphemes,
+    edgesToSkip,
+  } = analysis;
+  if (!activeIndices.size) return Number.MAX_SAFE_INTEGER;
+  const hashNumHalphemes = indexToHalphemeIndex(hash.length) + 1;
+  if (numActiveHalphemes > hashNumHalphemes) return Number.MAX_SAFE_INTEGER;
+  const numCharsInOneSmaller = halphemesLength(numActiveHalphemes - 1);
+  let foundMatchStart = -1;
+  hashLoop: for (
+    let start = 0;
+    start < hash.length - numCharsInOneSmaller;
+    start += charsPerHalpheme + 1
+  ) {
+    // console.log(
+    //   indexToHalphemeIndex(start),
+    //   Array.from(activeIndices).map(
+    //     (index) =>
+    //       `${indexToHalphemeIndex(start + index)}.${index}:${hash[start + index]}`,
+    //   ),
+    // );
+    for (const activeIdx of activeIndices) {
+      if (edgesToSkip.has(activeIdx)) continue;
+      if (hash[start + activeIdx] !== "1" && hash[start + activeIdx] !== "c") {
+        // This isn't a valid match!
+        continue hashLoop;
+      }
+    }
+    foundMatchStart = start;
+    break;
+  }
+  // console.log({
+  //   analysis,
+  //   hashNumHalphemes,
+  //   hash,
+  //   foundMatchStart,
+  //   hashLength: hash.length,
+  //   end: hash.length - numCharsInOneSmaller,
+  // });
+  if (foundMatchStart === -1) return Number.MAX_SAFE_INTEGER;
+  let numActiveInHash = 0;
+  let numActiveInHashTop = 0;
+  let numActiveInHashBottom = 0;
+  for (
+    let i = indexToHalphemeIndex(foundMatchStart);
+    i < numActiveHalphemes;
+    ++i
+  ) {
+    for (let j = 0; j < charsPerHalpheme; ++j) {
+      const idx = halphemeIndexToIndex(i, j);
+      if (hash[idx] === "1" || hash[idx] === "c") {
+        ++numActiveInHash;
+        if (j < halphemeTopBottomIndex) {
+          ++numActiveInHashTop;
+        } else {
+          ++numActiveInHashBottom;
+        }
+      }
+    }
+  }
+  const topScore = activeTop > 0 ? Math.abs(numActiveInHashTop - activeTop) : 0;
+  const bottomScore = activeBottom
+    ? Math.abs(numActiveInHashBottom - activeBottom)
+    : 0;
+  console.log();
+  return topScore + bottomScore + (hashNumHalphemes - numActiveHalphemes) / 2;
+}
 
 export function hashWord(
   word: GlyphWord | Grapheme[],
