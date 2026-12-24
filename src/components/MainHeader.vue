@@ -5,6 +5,7 @@ import { downloadFile, invertHashGraphemes, toRouteLocation } from "../utils";
 import Glyphs from "./editors/Glyphs.vue";
 import { exportDB } from "dexie-export-import";
 import { db } from "../db.ts";
+import { usePalleteOpen } from "../utils/injections.ts";
 
 const {
   title = "Journal",
@@ -27,6 +28,7 @@ async function handleExportDB() {
   const blob = await exportDB(db);
   downloadFile(blob, "db.json");
 }
+const open = usePalleteOpen();
 </script>
 <style lang="css" scoped>
 .logo {
@@ -37,6 +39,15 @@ async function handleExportDB() {
   gap: var(--size-2);
   color: var(--text-1);
   font-family: var(--fancy-font);
+}
+@media (hover: none) {
+  kbd {
+    display: none;
+  }
+}
+kbd {
+  outline: 1px solid var(--surface-3);
+  padding: var(--size-1);
 }
 </style>
 <template>
@@ -51,8 +62,10 @@ async function handleExportDB() {
           :text="`TUNIC ${title}`"
       /></RouterLink>
     </template>
-    <VTextField placeholder="Search" :appendIcon="'mdi-magnify'"></VTextField>
     <slot name="actions">
+      <VBtn @click="open = true"
+        >Search&nbsp;<kbd>Ctrl K</kbd><VIcon>mdi-magnify</VIcon></VBtn
+      >
       <VBtn
         :to="
           toRouteLocation({

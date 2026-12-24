@@ -36,6 +36,7 @@ import type {
 import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import PageSelect from "./editors/PageSelect.vue";
 import EditWord from "./editors/EditWord.vue";
+import { usePalleteData } from "../utils/injections.ts";
 import Glyphs from "./editors/Glyphs.vue";
 
 const {
@@ -51,6 +52,8 @@ const {
 }>();
 
 const router = useRouter();
+
+const { open: palleteOpen, graphemes: palleteGraphemes } = usePalleteData();
 
 const centerline = ref(fullPhrase?.centerline ?? true);
 const wordEditIndex = ref(0);
@@ -884,6 +887,16 @@ function duplicateWord() {
     updatedDate: new Date().toISOString(),
   });
 }
+function searchCurrentGlyph() {
+  if (word.value.type !== "glyph") return;
+  palleteGraphemes.value = structuredClone(
+    deepToRaw(word.value.graphemes.slice(0, 2)),
+  );
+  palleteOpen.value = true;
+}
+const defaultGlyph = computed(() =>
+  invertHashGraphemes(defaultGlyphHash ?? ""),
+);
 
 async function paste() {
   if (word.value.type !== "glyph") return;
@@ -1035,6 +1048,15 @@ async function paste() {
             ><VIcon>mdi-content-duplicate</VIcon></VBtn
           >
         </template>
+        <VBtn
+          density="compact"
+          icon
+          title="Search Current Glyph"
+          v-if="word.type === 'glyph'"
+          :disabled="!word.graphemes.length"
+          @click="searchCurrentGlyph"
+          ><VIcon>mdi-magnify</VIcon></VBtn
+        >
         <VSpacer />
         <VBtn
           density="compact"

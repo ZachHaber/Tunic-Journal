@@ -33,6 +33,10 @@ const props = withDefaults(
      */
     text?: string;
     lengthAdjust?: "spacing" | "spacingAndGlyphs";
+    /**
+     *  Max number of graphemes to display;
+     */
+    maxGraphemes?: number;
   }>(),
   {
     /**
@@ -110,6 +114,9 @@ const height = computed(
 );
 const newGraphemeBase = computed(() => {
   if (props.readonly) return undefined;
+  if (props.maxGraphemes != null && model.value.length >= props.maxGraphemes) {
+    return undefined;
+  }
   if (!model.value.length) {
     return getInitialGrapheme();
   }
