@@ -196,9 +196,8 @@ const translations = computed(() =>
     if (!isPhrase.value) return undefined;
     if (entry.type === "text") return undefined;
     const word = words.value[wordIndex] as GlyphWord;
-    if (!isPhrase) return undefined;
     const def = word.defs.find(
-      (def) => def.def === entry.data.translations[entry.id],
+      (def) => def.def === entry.data.translations[word.id],
     );
     return def ? displayDef(def) : undefined;
   }),
