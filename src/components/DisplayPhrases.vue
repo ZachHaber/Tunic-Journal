@@ -3,7 +3,7 @@ import { useStorage } from "@vueuse/core";
 import dayjs from "dayjs";
 import { orderBy } from "lodash-es";
 import type { Simplify } from "type-fest";
-import { computed } from "vue";
+import { computed, useTemplateRef, watch } from "vue";
 import { db } from "../db";
 import { useLiveQuery } from "../queries/dexieVue";
 import type {
@@ -17,11 +17,18 @@ import { filterMap, getDeep, toRouteLocation, zIgnore } from "../utils";
 import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import OrderSelect from "./editors/OrderSelect.vue";
 import { toast } from "../helpers.ts";
+import { useRoute } from "vue-router";
 
 type FullPhrase = Phrase & {
   words: (Word | undefined)[];
 };
-const { data: phrases } = useLiveQuery({
+const route = useRoute("Journal");
+const hash = computed(() => {
+  if (!route.hash) return;
+  const num = Number.parseInt(route.hash.slice(1), 10);
+  return Number.isNaN(num) ? undefined : num;
+});
+const { data: phrases, isLoading } = useLiveQuery({
   query: async () => {
     const phrases = await db.phrases.toArray();
     const wordIds = new Set<number>();
@@ -45,7 +52,16 @@ const { data: phrases } = useLiveQuery({
   // defaultValue: { phrases: [] as Phrase[], wordsById: new Map<number, Word>() },
   defaultValue: [],
 });
-
+const ref = useTemplateRef("root");
+watch(
+  [hash, isLoading],
+  ([hash, isLoading]) => {
+    if (!hash || isLoading || !ref.value) return;
+    const elem = ref.value.querySelector<HTMLElement>(`.id${hash}`);
+    elem?.scrollIntoView({ behavior: "instant", block: "center" });
+  },
+  { flush: "post" },
+);
 const groupBys = useStorage<{ dir: SortDir; value: GroupBy }[]>(
   "tj/phrases/groupBy",
   [],
@@ -249,7 +265,7 @@ async function handleDelete(phrase: FullPhrase) {
 }
 </style>
 <template>
-  <div>
+  <div ref="root">
     <div class="controls">
       <OrderSelect
         label="Group By"
@@ -277,7 +293,7 @@ async function handleDelete(phrase: FullPhrase) {
             v-for="phrase of display.data"
             :key="`${phrase.id}${phrase.categoriesSingle}${phrase.pagesSingle}`"
           >
-            <VCard variant="tonal">
+            <VCard variant="tonal" :class="`id${phrase.id}`">
               <VCardTitle class="title"
                 ><VBtn
                   title="Edit Phrase"

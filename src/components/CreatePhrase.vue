@@ -773,6 +773,7 @@ async function submit() {
           returnTo ?? {
             name: "Journal",
             params: { type: "phrases" },
+            hash: `#${navId}`,
           },
         );
       } else {
