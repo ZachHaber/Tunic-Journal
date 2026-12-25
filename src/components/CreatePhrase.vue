@@ -20,6 +20,8 @@ import {
   emptyGraphemeHash,
   filterMap,
   formTranslation,
+  getPhraseUpdate,
+  getWordUpdateBase,
   glyphMime,
   hashRegex,
   hashWord,
@@ -38,6 +40,7 @@ import PageSelect from "./editors/PageSelect.vue";
 import EditWord from "./editors/EditWord.vue";
 import { usePalleteData } from "../utils/injections.ts";
 import Glyphs from "./editors/Glyphs.vue";
+import type { Except } from "type-fest";
 
 const {
   fullPhrase,
@@ -63,34 +66,38 @@ const isPhrase = ref(!!fullPhrase?.id || defaultIsPhrase);
  * by negative id for new words
  */
 const wordData = ref(
-  new Map<number | string, GlyphWord>([
+  new Map<string, GlyphWord>([
     [
-      -1,
-      getInitialWord("glyph", -1, invertHashGraphemes(defaultGlyphHash ?? "")),
+      "-1",
+      getInitialWord(
+        "glyph",
+        "-1",
+        invertHashGraphemes(defaultGlyphHash ?? ""),
+      ),
     ],
   ]),
 );
 // const words = reactive<Word[]>([getInitialWord("glyph", -1)]);
 const pages = ref<number[]>(fullPhrase?.pages.slice() ?? []);
-const context = ref<string | undefined>(fullPhrase?.context);
+const context = ref<string | null>(fullPhrase?.context ?? null);
 const categories = ref<string[]>(fullPhrase?.categories.slice() ?? []);
 const wordList = ref<
-  ({ id: number; originalId: number; hash: string } & (
+  ({ id: string; originalId: string; hash: string } & (
     | {
         type: "glyph";
         data: {
           color: Color | undefined;
-          translations: Record<number, string | null>;
+          translations: Record<string, string | null>;
         };
       }
     | { type: "text"; data: TextWord }
   ))[]
 >([
   {
-    id: -1,
-    originalId: -1,
+    id: "-1",
+    originalId: "-1",
     type: "glyph",
-    hash: wordData.value.get(-1)?.hash ?? "",
+    hash: wordData.value.get("-1")?.hash ?? "",
     data: { color: undefined, translations: {} },
   },
 ]);
@@ -159,7 +166,7 @@ const wordsByHash = computed(
   () =>
     new Map(
       iteratorFilterMap(wordData.value.values(), (word) =>
-        word.id > 0 || wordIdsInUse.value.has(word.id)
+        !isTempId(word.id) || wordIdsInUse.value.has(word.id)
           ? ([word.hash, word] as const)
           : zIgnore,
       ),
@@ -189,7 +196,7 @@ const words = computed(() =>
     if (!word.hash || word.hash === emptyGraphemeHash) {
       // Override this for an empty word
       // So that creating multiple glyphs at once doesn't mess with people!
-      return word.id > 0
+      return !isTempId(word.id)
         ? wordData.value.get(word.originalId)!
         : wordData.value.get(word.id)!;
     }
@@ -216,13 +223,20 @@ const translations = computed(() =>
     return def ? displayDef(def) : undefined;
   }),
 );
-
-function getNextId(): number {
-  return Math.min(...wordList.value.map((word) => word.originalId), 0) - 1;
+function isTempId(id: string) {
+  return id[0] === "-";
+}
+function getNextId(): string {
+  return `${
+    Math.min(
+      ...wordList.value.map((word) => Number.parseInt(word.originalId, 10)),
+      0,
+    ) - 1
+  }`;
 }
 function getInitialWord<T extends WordType>(
   type: T,
-  id?: number,
+  id?: string,
   graphemes: Grapheme[] = [],
 ): Word & { type: T } {
   id ??= getNextId();
@@ -368,7 +382,7 @@ function replaceWordByDef(overrideValue: ReplaceWordEvent) {
   const entry = wordList.value[wordIndex];
   if (entry.type === "text") return;
   if (
-    overrideValue.word.id > 0 &&
+    !isTempId(overrideValue.word.id) &&
     !wordData.value.has(overrideValue.word.hash)
   ) {
     wordData.value.set(
@@ -452,7 +466,7 @@ async function deleteWord() {
   const sharedWords = wordList.value.filter(
     (word) => word.type === "glyph" && word.id === id && word.originalId !== id,
   );
-  let newSharedId: number | undefined;
+  let newSharedId: string | undefined;
   for (const shared of sharedWords) {
     // These all pointed to this entry that is being deleted for their data!
     // Due to sharing the same hash!
@@ -505,7 +519,7 @@ function move(dir: "left" | "right") {
   wordEditIndex.value = newIndex;
 }
 function getEditWordReference(): {
-  key: string | number;
+  key: string;
   word: GlyphWord;
   /**
    * The index of the original wordEditIndex
@@ -514,7 +528,7 @@ function getEditWordReference(): {
 } {
   const wordIndex = wordEditIndex.value;
   const entry = wordList.value[wordIndex];
-  if (entry.id > 0 || words.value[wordIndex].id > 0) {
+  if (!isTempId(entry.id) || !isTempId(words.value[wordIndex].id)) {
     if (!wordData.value.has(entry.hash)) {
       const extantWord = extantWordsByHash.value.get(entry.hash)!;
       if (!extantWord)
@@ -550,9 +564,9 @@ function onColorChange(color: Color | undefined) {
   const { key, word } = getEditWordReference();
   wordData.value.set(key, { ...word, color: color || undefined });
 }
-function onContextChange(context: string | undefined) {
+function onContextChange(context: string | null) {
   const { key, word } = getEditWordReference();
-  wordData.value.set(key, { ...word, context: context || undefined });
+  wordData.value.set(key, { ...word, context: context || null });
 }
 function onWordPagesChanged(pages: number[]) {
   const { key, word } = getEditWordReference();
@@ -633,7 +647,7 @@ async function submit() {
   const mappedWords = Array.from(wordByHash.values()).map((word): GlyphWord => {
     const extant = extantWordsByHash.get(word.hash);
     if (!extant) {
-      if (word.id > 0) {
+      if (!isTempId(word.id)) {
         console.info({ word });
         throw new Error(`Glyph Word id ${word.id} had glyphs changed somehow!`);
       }
@@ -647,7 +661,7 @@ async function submit() {
       return { ...word, ...wordOverrides };
     }
     const id = extant.id;
-    if (word.id > 0 && id !== word.id) {
+    if (!isTempId(word.id) && id !== word.id) {
       console.info({ word, extant });
       throw new Error(
         `Glyph Word id ${word.id} somehow maps to a different word!`,
@@ -709,16 +723,44 @@ async function submit() {
   //     word.id < 0 &&
   //     (word.type !== "glyph" || !extantWordsByHash.has(word.hash)),
   // );
-  const wordsToAdd = wordsToAddBase.map(({ id, ...word }) => {
-    // This is an update to an existing word!
-    if (id > 0) return { id, ...word };
-    // Otherwise, this is a brand new word! We don't want negative ids in the DB!
-    return word;
-  });
+  const oldTextWordsById = new Map(
+    filterMap(fullPhrase?.words ?? [], (word) =>
+      word.type === "glyph" ? zIgnore : [word.id, word],
+    ),
+  );
+  const [wordsToAdd, wordsToUpdate] = wordsToAddBase.reduce<
+    [Except<Word, "id">[], { key: string; changes: Partial<Word> }[]]
+  >(
+    (acc, { id, ...word }) => {
+      // This is an update to an existing word!
+      if (!isTempId(id)) {
+        if (word.type === "text") {
+          const changes = getWordUpdateBase(word, oldTextWordsById.get(id));
+          if (changes) {
+            acc[1].push({ key: id, changes });
+          }
+        } else {
+          const changes = getWordUpdateBase(
+            word,
+            extantWordsByHash.get(word.hash),
+          );
+          if (changes) {
+            acc[1].push({ key: id, changes });
+          }
+        }
+      } else {
+        // Otherwise, this is a brand new word! We don't want temporary ids in the DB!
+        acc[0].push(word);
+      }
+      return acc;
+    },
+    [[], []],
+  );
   try {
-    let navId: number = 0;
+    let navId: string = "";
     await db.transaction("rw", [db.phrases, db.words], async (trans) => {
       // console.log(wordsToAdd);
+      await trans.words.bulkUpdate(wordsToUpdate);
       const result = await trans.words.bulkPut(wordsToAdd, { allKeys: true });
       const addedWords = new Map(
         wordsToAddBase.map((word, index) => [
@@ -733,7 +775,7 @@ async function submit() {
       if (isPhrase.value) {
         // Only need to save the phrase if its actually a phrase!
         const wordIds = list.map((word) => {
-          if (word.id > 0) return word.id;
+          if (!isTempId(word.id)) return word.id;
           const newId = addedWords.get(
             word.type === "glyph" ? word.hash : word.id,
           )?.id;
@@ -749,23 +791,50 @@ async function submit() {
         const textNodesToRemove =
           fullPhrase?.words.filter(
             (word) =>
-              word.type === "text" && word.id > 0 && !newWordIds.has(word.id),
+              word.type === "text" &&
+              !isTempId(word.id) &&
+              !newWordIds.has(word.id),
           ) ?? [];
         const translation = formTranslation(translationList);
-        navId = await db.phrases.put({
-          id: fullPhrase?.id,
-          wordIds,
-          wordHashes: Array.from(wordByHash.keys()),
-          pages: toRaw(pages.value),
-          centerline: centerline.value,
-          context: context.value?.trim() || undefined,
-          categories: toRaw(categories.value),
-          translation,
-          translations: translationList,
-          colors: colorsList,
-          createdDate: new Date().toISOString(),
-          updatedDate: new Date().toISOString(),
-        });
+        if (fullPhrase?.id) {
+          const update = getPhraseUpdate(
+            {
+              id: fullPhrase?.id,
+              wordIds,
+              wordHashes: Array.from(wordByHash.keys()),
+              pages: toRaw(pages.value),
+              centerline: centerline.value,
+              context: context.value?.trim() || null,
+              categories: toRaw(categories.value),
+              translation,
+              translations: translationList,
+              colors: colorsList,
+              createdDate: new Date().toISOString(),
+              updatedDate: new Date().toISOString(),
+            },
+            fullPhrase,
+          );
+          navId = fullPhrase.id;
+          if (update) {
+            const { id, ...changes } = update;
+            await db.phrases.update(id, changes);
+          }
+        } else {
+          navId = await db.phrases.put({
+            id: fullPhrase?.id,
+            wordIds,
+            wordHashes: Array.from(wordByHash.keys()),
+            pages: toRaw(pages.value),
+            centerline: centerline.value,
+            context: context.value?.trim() || null,
+            categories: toRaw(categories.value),
+            translation,
+            translations: translationList,
+            colors: colorsList,
+            createdDate: new Date().toISOString(),
+            updatedDate: new Date().toISOString(),
+          });
+        }
         if (textNodesToRemove.length) {
           await db.words.bulkDelete(textNodesToRemove.map((word) => word.id));
         }
@@ -816,26 +885,26 @@ function convertToPhrase() {
   }
   if (isPhrase.value) {
     isPhrase.value = false;
-    if (entry.id > 0) {
+    if (!isTempId(entry.id)) {
       const original = extantWordsByHash.value.get(entry.hash);
       if (!original) return;
       word.context = original.context;
       word.pages = original.pages.slice();
       pages.value = [];
-      context.value = undefined;
+      context.value = null;
     } else {
       word.pages = pages.value;
       word.context = context.value;
       pages.value = [];
-      context.value = undefined;
+      context.value = null;
     }
   } else {
     isPhrase.value = true;
-    if (entry.id < 0) {
+    if (isTempId(entry.id)) {
       pages.value = word.pages;
       context.value = word.context;
       word.pages = [];
-      word.context = undefined;
+      word.context = null;
     } else {
       const original = extantWordsByHash.value.get(entry.hash);
       if (!original) return;
@@ -882,7 +951,7 @@ function duplicateWord() {
     id,
     pages: [],
     type: "glyph",
-    context: undefined,
+    context: null,
     createdDate: new Date().toISOString(),
     updatedDate: new Date().toISOString(),
   });
@@ -1091,7 +1160,9 @@ async function paste() {
           @replaceWord="replaceWordByDef"
           :wordsByHash="wordsByHash"
           :requiredDefs="
-            word.id > 0 ? extantWordsByHash.get(word.hash)?.defs : undefined
+            !isTempId(word.id)
+              ? extantWordsByHash.get(word.hash)?.defs
+              : undefined
           "
           @update="updateDefinition"
           @remove="removeDefinition"

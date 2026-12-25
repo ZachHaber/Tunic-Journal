@@ -24,7 +24,7 @@ const {
   centerline?: boolean;
   wordsByHash: Map<string, GlyphWord>;
   isPhrase?: boolean;
-  id: number;
+  id: string;
   requiredDefs?: Candidate[];
   isEditWord?: boolean;
 }>();
@@ -36,7 +36,7 @@ const pages = defineModel<number[]>("pages", { required: true });
 const categories = defineModel<string[]>("categories", { required: true });
 const definitions = defineModel<Candidate[]>("definitions", { required: true });
 const translation = defineModel<string | null>("translation");
-const context = defineModel<string>("context");
+const context = defineModel<string | null>("context", { default: null });
 const emit = defineEmits<{
   (e: "replaceWord", value: ReplaceWordEvent): void;
   (e: "updateDefinition", value: UpdateDefsEvent): void;

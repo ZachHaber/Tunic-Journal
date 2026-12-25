@@ -11,10 +11,10 @@ definePage({
   name: "Edit Phrase",
   params: {
     path: {
-      id: "int",
+      id: "string",
     },
     query: {
-      glyphId: "int",
+      glyphId: "string",
     },
   },
 });
@@ -47,7 +47,13 @@ const returnTo = computed(
       <CreatePhrase
         :phraseId="route.params.id"
         :fullPhrase="phrase"
-        :returnTo
+        :returnTo="{
+          name: 'Journal',
+          params: {
+            type: 'phrases',
+          },
+          hash: `#${route.params.id}`,
+        }"
       />
     </div>
   </div>

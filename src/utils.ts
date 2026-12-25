@@ -1,4 +1,10 @@
-import type { ExtractValues, Get, Paths } from "type-fest";
+import type {
+  ExtractValues,
+  Get,
+  Paths,
+  SetOptional,
+  SetOptionalExcept,
+} from "type-fest";
 import type {
   Candidate,
   DiagLine,
@@ -7,9 +13,12 @@ import type {
   GraphemeHalfData,
   Monopheme,
   GlyphWord,
+  Word,
+  TextWord,
+  Phrase,
 } from "./types";
 import type { RouteLocationRaw } from "vue-router";
-import { capitalize } from "lodash-es";
+import { capitalize, isEqual } from "lodash-es";
 
 export const getInitialGrapheme = (): Grapheme => ({
   top: {
@@ -135,7 +144,88 @@ export function setGraphemeSideEqual(
   newGrapheme.hash = hashGrapheme(newGrapheme);
   return newGrapheme;
 }
+type WordUpdate = SetOptionalExcept<Word, "id">;
+export function getWordUpdateBase(
+  newWord: SetOptional<Word, "id">,
+  old?: Word,
+): Partial<Word> | undefined {
+  if (!old) return newWord;
+  if (old.type !== newWord.type)
+    throw new Error("Type mismatch calculating wordUpdate");
+  if (newWord.id && old.id !== newWord.id)
+    throw new Error("id mismatch calculating wordUpdate");
 
+  if (old.type === "text" && newWord.type === "text") {
+    const update: Partial<TextWord> = {};
+    if (old.color !== newWord.color) update.color = newWord.color;
+    if (old.text !== newWord.text) update.text = newWord.text;
+    if (Object.keys(update).length === 0) {
+      return undefined;
+    }
+    update.updatedDate = new Date().toISOString();
+    return update;
+  } else if (old.type === "glyph" && newWord.type === "glyph") {
+    const update: Partial<GlyphWord> = {};
+    if (old.hash !== newWord.hash) {
+      update.hash = newWord.hash;
+      update.graphemes = newWord.graphemes;
+    }
+    if (!isEqual(old.pages, newWord.pages)) {
+      update.pages = newWord.pages;
+    }
+    if (!isEqual(old.categories, newWord.categories)) {
+      update.categories = newWord.categories;
+    }
+    if (old.color !== newWord.color) update.color = newWord.color;
+    if (old.context !== newWord.context) update.context = newWord.context;
+    if (!isEqual(old.defs, newWord.defs)) {
+      update.defs = newWord.defs;
+    }
+    if (Object.keys(update).length === 0) {
+      return undefined;
+    }
+    update.updatedDate = new Date().toISOString();
+    return update;
+  }
+}
+export function getWordUpdate(
+  newWord: Word,
+  old?: Word,
+): WordUpdate | undefined {
+  if (!old) return newWord;
+  const update = getWordUpdateBase(newWord, old);
+  if (!update) return update;
+  update.id = old.id;
+  return update as WordUpdate;
+}
+type PhraseUpdate = SetOptionalExcept<Phrase, "id">;
+export function getPhraseUpdate(
+  value: Phrase,
+  old?: Phrase,
+): PhraseUpdate | undefined {
+  if (!old) return value;
+  if (old.id !== value.id)
+    throw new Error("id mismatch calculating phraseUpdate");
+  const update: PhraseUpdate = { id: old.id };
+  if (!isEqual(old.categories, value.categories))
+    update.categories = value.categories;
+  if (old.centerline !== value.centerline) update.centerline = value.centerline;
+  if (!isEqual(old.colors, value.colors)) update.colors = value.colors;
+  if (old.context !== value.context) update.context = value.context;
+  if (!isEqual(old.pages, value.pages)) update.pages = value.pages;
+  if (old.translation !== value.translation)
+    update.translation = value.translation;
+  if (!isEqual(old.translations, value.translations))
+    update.translations = value.translations;
+  if (!isEqual(old.wordHashes, value.wordHashes))
+    update.wordHashes = value.wordHashes;
+  if (!isEqual(old.wordIds, value.wordIds)) update.wordIds = value.wordIds;
+  if (Object.keys(update).length === 1) {
+    return undefined;
+  }
+  update.updatedDate = new Date().toISOString();
+  return update;
+}
 const halves = ["top", "bottom"] as const;
 export const emptyHash = "0000000000000000-";
 export const emptyGraphemeHash = "0000000000000000-|0000000000000000-";

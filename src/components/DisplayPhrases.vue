@@ -23,15 +23,18 @@ type FullPhrase = Phrase & {
   words: (Word | undefined)[];
 };
 const route = useRoute("Journal");
+function toValidQuery(id: string): string {
+  return id.replaceAll("|", "\\|");
+}
 const hash = computed(() => {
   if (!route.hash) return;
-  const num = Number.parseInt(route.hash.slice(1), 10);
-  return Number.isNaN(num) ? undefined : num;
+  const id = route.hash.slice(1);
+  return id;
 });
 const { data: phrases, isLoading } = useLiveQuery({
   query: async () => {
     const phrases = await db.phrases.toArray();
-    const wordIds = new Set<number>();
+    const wordIds = new Set<string>();
     for (const phrase of phrases) {
       for (const wordId of phrase.wordIds) {
         wordIds.add(wordId);
@@ -57,7 +60,9 @@ watch(
   [hash, isLoading],
   ([hash, isLoading]) => {
     if (!hash || isLoading || !ref.value) return;
-    const elem = ref.value.querySelector<HTMLElement>(`.id${hash}`);
+    const elem = ref.value.querySelector<HTMLElement>(
+      `.id${toValidQuery(hash)}`,
+    );
     elem?.scrollIntoView({ behavior: "instant", block: "center" });
   },
   { flush: "post" },

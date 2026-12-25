@@ -28,11 +28,11 @@ const {
   centerline: boolean;
   colors: (Color | undefined)[];
   glyphTo?: (word: GlyphWord) => RouteLocationRaw | undefined;
-  onClickWord?: (data: { index: number; hash: string; id: number }) => void;
+  onClickWord?: (data: { index: number; hash: string; id: string }) => void;
 }>();
 
 const emit = defineEmits<{
-  (e: "clickWord", data: { index: number; hash: string; id: number }): void;
+  (e: "clickWord", data: { index: number; hash: string; id: string }): void;
 }>();
 function getTranlationText(index: number) {
   const text = translations[index];

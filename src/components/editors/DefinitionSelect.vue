@@ -12,7 +12,7 @@ import { VAutocomplete } from "vuetify/components";
 
 const props = withDefaults(
   defineProps<{
-    wordId: number;
+    wordId: number | string;
     /**
      * Values that should be considered readonly when working on a phrase
      * or not directly editing the word only

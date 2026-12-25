@@ -17,6 +17,7 @@ import { deepToRaw } from "vuetify/lib/util/helpers.mjs";
 import {
   filterMap,
   formTranslation,
+  getWordUpdate,
   hashWord,
   iteratorFilterMap,
   toRouteLocation,
@@ -33,7 +34,7 @@ definePage({
   name: "Edit Word",
   params: {
     path: {
-      id: "int",
+      id: "string",
     },
   },
 });
@@ -140,7 +141,7 @@ async function onSubmit(saveAs = false) {
     );
     return;
   }
-  const edited = deepToRaw(editWord.value);
+  const edited = structuredClone(deepToRaw(editWord.value));
   const hashChanged = word.value.hash !== edited.hash;
   if (saveAs && !hashChanged) {
     toast.error(
@@ -218,8 +219,14 @@ async function onSubmit(saveAs = false) {
           changes: updates,
         };
       });
-      await tx.phrases.bulkUpdate(updatedPhrases);
-      await tx.words.put(edited);
+      if (updatedPhrases.length) {
+        await tx.phrases.bulkUpdate(updatedPhrases);
+      }
+      const update = getWordUpdate(edited, word.value);
+      if (update) {
+        const { id, ...changes } = update;
+        await tx.words.update(id, changes);
+      }
       toast.success("Changes Saved Successfully");
     });
     router.push({ name: "View Word", params: { id } });

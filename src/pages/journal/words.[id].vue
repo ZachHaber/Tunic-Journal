@@ -14,7 +14,7 @@ definePage({
   name: "View Word",
   params: {
     path: {
-      id: "int",
+      id: "string",
     },
   },
 });
@@ -82,7 +82,7 @@ async function handleDelete() {
               }
               return acc;
             },
-            { wordIds: [] as number[], removedIndices: new Set<number>() },
+            { wordIds: [] as string[], removedIndices: new Set<number>() },
           );
           // Unsure if we want to delete phrases that have no glyph words left in them
           // or just delete phrases that have no words left in them.

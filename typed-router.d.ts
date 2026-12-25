@@ -62,22 +62,22 @@ declare module 'vue-router/auto-routes' {
     'Edit Phrase': RouteRecordInfo<
       'Edit Phrase',
       '/journal/phrases/:id/edit',
-      { 'glyphId'?: number | undefined, 'id': number },
-      { 'glyphId': number | undefined, 'id': number },
+      { 'glyphId'?: string | undefined, 'id': string },
+      { 'glyphId': string | undefined, 'id': string },
       | never
     >,
     'View Word': RouteRecordInfo<
       'View Word',
       '/journal/words/:id',
-      { 'id': number },
-      { 'id': number },
+      { 'id': string },
+      { 'id': string },
       | never
     >,
     'Edit Word': RouteRecordInfo<
       'Edit Word',
       '/journal/words/:id/edit',
-      { 'id': number },
-      { 'id': number },
+      { 'id': string },
+      { 'id': string },
       | never
     >,
   }
