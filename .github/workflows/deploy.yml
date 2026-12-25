@@ -41,10 +41,12 @@ jobs:
         uses: actions/configure-pages@v5
       - name: Build Site
         run: npm run build
+      - name: configure 404
+        run: cp dist/index.html dist/404.html
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v5
         with:
-          path: './dist/'
+          path: "./dist/"
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
