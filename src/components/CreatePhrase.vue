@@ -1132,7 +1132,6 @@ async function paste() {
           icon
           title="Paste over Current Glyph"
           v-if="word.type === 'glyph'"
-          :disabled="!word.graphemes.length"
           @click="paste"
           ><VIcon>mdi-content-paste</VIcon></VBtn
         >

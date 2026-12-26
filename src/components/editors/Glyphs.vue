@@ -607,12 +607,12 @@ const centerlines = computed(() => {
 const svgRef = useTemplateRef("glyph");
 const copiedOpen = ref(false);
 async function handleRightClick(ev: PointerEvent) {
-  if (!graphemes.value.length) return;
+  if (!model.value.length) return;
   if (ev.ctrlKey || ev.altKey || ev.shiftKey) return;
   try {
     ev.preventDefault();
     await navigator.clipboard.write([
-      new ClipboardItem({ [glyphMime]: hashWord(graphemes.value) }),
+      new ClipboardItem({ [glyphMime]: hashWord(model.value) }),
     ]);
     copiedOpen.value = true;
     setTimeout(() => {
