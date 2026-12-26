@@ -1037,6 +1037,10 @@ async function paste() {
   flex-grow: 0;
   flex-shrink: 0;
 }
+.controls {
+  padding-top: 0;
+  margin-top: var(--size-1);
+}
 </style>
 <template>
   <VCard>
@@ -1068,20 +1072,22 @@ async function paste() {
         v-model="centerline"
         hideDetails
       ></VCheckbox>
-      <div v-if="isPhrase">
-        <VTextarea
-          label="Phrase Notes"
-          class="textarea"
-          v-model="context"
-        ></VTextarea>
+      <div v-if="isPhrase" class="form">
         <CategorySelect
+          class="fcol-6"
           label="Phrase Categories"
           table="phrases"
           v-model="categories"
         />
-        <PageSelect v-model="pages" />
+        <PageSelect v-model="pages" class="fcol-6" />
+        <VTextarea
+          label="Phrase Notes"
+          class="textarea fcol-12"
+          hideDetails
+          v-model="context"
+        ></VTextarea>
       </div>
-      <VCardActions>
+      <VCardActions class="controls">
         <VBtn v-if="!isPhrase" @click="convertToPhrase">Convert to Phrase</VBtn>
         <template v-else>
           <VBtn @click="addWord('glyph')" variant="tonal"

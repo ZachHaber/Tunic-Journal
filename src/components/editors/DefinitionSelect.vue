@@ -272,7 +272,7 @@ const getChipProps = (index: number) => {
 <template>
   <VAutocomplete
     ref="input"
-    v-bind="attrs"
+    v-bind="{ ...attrs, ...$attrs }"
     label="Definitions"
     hideDetails
     name="definition"

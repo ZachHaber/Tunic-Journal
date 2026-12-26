@@ -273,22 +273,24 @@ async function onSubmit(saveAs = false) {
         />
         <VSpacer />
       </VCardTitle>
-      <EditWord
-        v-if="editWord"
-        :id="editWord.id"
-        v-model:categories="editWord.categories"
-        v-model:color="editWord.color"
-        v-model:context="editWord.context"
-        v-model:definitions="editWord.defs"
-        @update:definitions="onUpdateDefinitions"
-        v-model:pages="editWord.pages"
-        :graphemes="editWord.graphemes"
-        @update:graphemes="onUpdateGraphemes"
-        :wordsByHash="wordsByHash"
-        @removeDefinition="removeDefinition"
-        @updateDefinition="updateDefinition"
-        isEditWord
-      ></EditWord>
+      <VCardText>
+        <EditWord
+          v-if="editWord"
+          :id="editWord.id"
+          v-model:categories="editWord.categories"
+          v-model:color="editWord.color"
+          v-model:context="editWord.context"
+          v-model:definitions="editWord.defs"
+          @update:definitions="onUpdateDefinitions"
+          v-model:pages="editWord.pages"
+          :graphemes="editWord.graphemes"
+          @update:graphemes="onUpdateGraphemes"
+          :wordsByHash="wordsByHash"
+          @removeDefinition="removeDefinition"
+          @updateDefinition="updateDefinition"
+          isEditWord
+        ></EditWord>
+      </VCardText>
       <VCardActions>
         <VBtn color="primary" variant="elevated" @click="onSubmit()">Save</VBtn>
         <VBtn

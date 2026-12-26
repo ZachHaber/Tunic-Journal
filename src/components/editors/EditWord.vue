@@ -80,24 +80,12 @@ const curColor = computed({
   &.active {
     outline: 1px solid var(--text-1);
   }
-  .textarea {
-    grid-column: span 2;
-  }
 }
 .textarea :deep(textarea) {
   field-sizing: content;
   resize: none;
 }
-.actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--size-3);
-  /* display: flex;
-  flex-wrap: wrap;
-  & > * {
-    flex-grow: 1;
-  } */
-}
+
 .color-pickers {
   display: flex;
 }
@@ -109,8 +97,9 @@ const curColor = computed({
 </style>
 <template>
   <div class="EditWord">
-    <div class="actions">
+    <div class="actions form">
       <DefinitionSelect
+        class="fcol-6"
         :wordId="id"
         v-model="definitions"
         v-model:translation="translation"
@@ -123,11 +112,12 @@ const curColor = computed({
         :preventReplacing="!!isEditWord"
       />
       <CategorySelect
+        class="fcol-6"
         :label="isPhrase ? 'Word Categories' : undefined"
         v-model="categories"
         table="words"
       />
-      <div class="color-pickers">
+      <div class="color-pickers fcol-6">
         <VSelect
           v-if="isPhrase"
           class="color-persistence"
@@ -139,11 +129,11 @@ const curColor = computed({
         ></VSelect>
         <ColorSelector v-model="curColor" />
       </div>
-      <PageSelect v-if="!isPhrase" v-model="pages" />
+      <PageSelect class="fcol-6" v-if="!isPhrase" v-model="pages" />
       <VTextarea
         v-if="!isPhrase"
         label="Notes"
-        class="textarea"
+        class="textarea fcol-12"
         v-model="context"
       ></VTextarea>
     </div>
