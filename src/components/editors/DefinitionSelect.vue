@@ -290,6 +290,7 @@ const getChipProps = (index: number) => {
     clearOnSelect
     noFilter
     autoSelectFirst
+    closeOnInputClick
   >
     <template #chip="{ props, item, index }">
       <!-- :modelValue="translation === item.defear -->

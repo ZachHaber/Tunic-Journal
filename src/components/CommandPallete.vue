@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from "vue";
+import { computed, ref } from "vue";
 import { db } from "../db";
 import { useLiveQuery } from "../queries/dexieVue";
 import type { GlyphWord, Phrase, Word } from "../types";
@@ -22,6 +22,10 @@ import Glyphs from "./editors/Glyphs.vue";
 import { useRoute, useRouter } from "vue-router";
 import { toast } from "../helpers.ts";
 import { usePalleteData } from "../utils/injections.ts";
+import { isMobile$ } from "../utils/hooks.ts";
+import MobileGlyphDialog from "./editors/MobileGlyphDialog.vue";
+import { deepToRaw } from "vuetify/lib/util/helpers.mjs";
+import { createReusableTemplate } from "@vueuse/core";
 
 const router = useRouter();
 const route = useRoute();
@@ -220,19 +224,25 @@ async function handlePaste() {
     }
   }
 }
-const copiedOpen = ref(false);
-async function handleCopy() {
+const copiedOpen = ref<HTMLElement | null>();
+async function handleCopy(ev: MouseEvent) {
+  const target = ev.currentTarget as HTMLElement | null;
   await navigator.clipboard.write([
     new ClipboardItem({ [glyphMime]: hashWord(searchGraphemes.value) }),
   ]);
-  console.log("copiedOpen true");
-  copiedOpen.value = true;
+  copiedOpen.value = target;
+  // copiedOpen.value = true;
   setTimeout(() => {
-    console.log("copiedOpen false");
-    copiedOpen.value = false;
+    copiedOpen.value = null;
   }, 2000);
 }
-const copyBtnRef = useTemplateRef("copyBtnRef");
+const editGlyphOpen = ref(false);
+function onGlyphPredictionClick(value: GlyphWord) {
+  searchGraphemes.value = structuredClone(
+    deepToRaw(value.graphemes.slice(0, 2)),
+  );
+}
+const [DefineCopyCreateButtons, CopyCreateButtons] = createReusableTemplate();
 </script>
 <style lang="css" scoped>
 .search :deep(.v-field__prepend-inner) {
@@ -258,6 +268,11 @@ const copyBtnRef = useTemplateRef("copyBtnRef");
     margin-block-start: 0;
   }
 } */
+.mobileActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
 </style>
 <style lang="css" module>
 .content {
@@ -275,7 +290,30 @@ const copyBtnRef = useTemplateRef("copyBtnRef");
 }
 </style>
 <template>
+  <DefineCopyCreateButtons>
+    <VBtn
+      v-if="createVsCopy === 'create'"
+      title="Go to Create Word page with the Search Glyph"
+      :disabled="!searchGraphemes.length"
+      :to="
+        toRouteLocation({
+          name: 'Create',
+          params: { glyph: searchHash },
+        })
+      "
+      >{{ isMobile$ ? "Create " : "" }}<VIcon>mdi-plus</VIcon></VBtn
+    >
+    <VBtn
+      v-else
+      title="Copy Search Glyph to clipboard"
+      :disabled="!searchGraphemes.length"
+      ref="copyBtnRef"
+      @click="handleCopy"
+      >{{ isMobile$ ? "Copy " : "" }}<VIcon>mdi-clipboard</VIcon></VBtn
+    >
+  </DefineCopyCreateButtons>
   <VCommandPalette
+    v-bind="$attrs"
     hotkey="ctrl+k"
     v-model="open"
     v-model:search="search"
@@ -308,7 +346,7 @@ const copyBtnRef = useTemplateRef("copyBtnRef");
             :title="`Clear ${searchGraphemes.length ? 'Glyph Search' : 'Text Search'}`"
           ></VBtn>
         </template>
-        <template #prepend-inner>
+        <template #prepend-inner v-if="!isMobile$">
           <Glyphs
             v-model="searchGraphemes"
             :readonly="false"
@@ -317,38 +355,47 @@ const copyBtnRef = useTemplateRef("copyBtnRef");
             :width="70"
           />
         </template>
-        <template #append-inner>
-          <VTooltip
-            v-if="copiedOpen && copyBtnRef"
-            :modelValue="copiedOpen"
-            :target="copyBtnRef.$el"
-            location="top center"
-          >
-            Copied. Press the paste button in the create page to replace a word
-            with this.
-          </VTooltip>
-          <VBtn
-            v-if="createVsCopy === 'create'"
-            title="Go to Create Word page with the Search Glyph"
-            :disabled="!searchGraphemes.length"
-            :to="
-              toRouteLocation({
-                name: 'Create',
-                params: { glyph: searchHash },
-              })
-            "
-            ><VIcon>mdi-plus</VIcon></VBtn
-          >
-          <VBtn
-            v-else
-            title="Copy Search Glyph to clipboard"
-            :disabled="!searchGraphemes.length"
-            ref="copyBtnRef"
-            @click="handleCopy"
-            ><VIcon>mdi-clipboard</VIcon></VBtn
-          >
+        <template #append-inner v-if="!isMobile$">
+          <CopyCreateButtons />
         </template>
       </VTextField>
+      <div v-if="isMobile$" class="mobileActions">
+        <button @click="editGlyphOpen = true">
+          <Glyphs
+            v-if="isMobile$"
+            :modelValue="searchGraphemes"
+            :width="20"
+            disableCopy
+          ></Glyphs>
+        </button>
+        <CopyCreateButtons />
+      </div>
+      <VTooltip
+        v-if="copiedOpen"
+        :modelValue="!!copiedOpen"
+        :target="copiedOpen"
+        location="top center"
+      >
+        Copied. Press the paste button in the create page to replace a word with
+        this.
+      </VTooltip>
+      <MobileGlyphDialog
+        v-model="searchGraphemes"
+        v-model:open="editGlyphOpen"
+        :predictions="filteredGlyphs.map((item) => item.glyph)"
+        @click:prediction="onGlyphPredictionClick"
+      >
+        <template #actions:prepend>
+          <VBtn @click="searchGraphemes = []">Clear</VBtn>
+          <VSpacer />
+          <VBtn @click="handlePaste"
+            >Paste <VIcon>mdi-content-paste</VIcon></VBtn
+          >
+          <VBtn :disabled="!searchGraphemes.length" @click="handleCopy"
+            >Copy <VIcon>mdi-clipboard</VIcon></VBtn
+          >
+        </template>
+      </MobileGlyphDialog>
     </template>
     <template #item="{ props, item }">
       <VListItem v-bind="props">

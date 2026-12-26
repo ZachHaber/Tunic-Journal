@@ -39,6 +39,7 @@ const referenceGlyph = computed(() => {
     autoSelectFirst
     clearOnSelect
     @click:clear="value = undefined"
+    closeOnInputClick
   >
     <template #item="{ props, item }">
       <VListItem v-bind="props" :style="{ color: Color[item.value] }">

@@ -21,6 +21,14 @@ const props = withDefaults(
   defineProps<{
     centerline?: boolean;
     readonly?: boolean;
+    /**
+     * Allows showing the extra new grapheme even in readonly mode
+     */
+    showExtraAnyway?: boolean;
+    /**
+     * When in read only mode, still use the edit-mode's aspect ratio
+     */
+    useEditAspect?: boolean;
     hidePlaceholders?: boolean;
     width?: number;
     height?: number;
@@ -37,6 +45,8 @@ const props = withDefaults(
      *  Max number of graphemes to display;
      */
     maxGraphemes?: number;
+    onClick?: (ev: PointerEvent) => void;
+    disableCopy?: boolean;
   }>(),
   {
     /**
@@ -51,11 +61,15 @@ const props = withDefaults(
     lengthAdjust: "spacing",
     centerline: true,
     readonly: true,
+    disableCopy: false,
   },
 );
 const sWidth = 6;
 // Adjust aspect ratio to make it a little wider and a little more squat
-const aspectRatio = computed(() => (props.readonly ? 1 : 40 / 60));
+const useReadonlyAspect = computed(
+  () => props.readonly && !props.useEditAspect,
+);
+const aspectRatio = computed(() => (useReadonlyAspect.value ? 1 : 40 / 60));
 const perGraphemeVWidth = 100;
 const vHeight = computed(() => perGraphemeVWidth / aspectRatio.value);
 const vHMid = computed(() => vHeight.value / 2);
@@ -63,7 +77,7 @@ const vHMid = computed(() => vHeight.value / 2);
 const heightSansCenterline = computed(() => props.width / aspectRatio.value);
 const model = defineModel<Grapheme[]>({ required: true });
 const cTOffsetFactor = computed(() =>
-  props.centerline ? (props.readonly ? 15 / 60 : 10 / 60) : 0,
+  props.centerline ? (useReadonlyAspect.value ? 15 / 60 : 10 / 60) : 0,
 );
 const inViewCTHeight = computed(() => vHeight.value * cTOffsetFactor.value * 2);
 const inViewCTStart = vHMid;
@@ -113,7 +127,7 @@ const height = computed(
     circleHeight.value,
 );
 const newGraphemeBase = computed(() => {
-  if (props.readonly) return undefined;
+  if (props.readonly && !props.showExtraAnyway) return undefined;
   if (props.maxGraphemes != null && model.value.length >= props.maxGraphemes) {
     return undefined;
   }
@@ -607,6 +621,7 @@ const centerlines = computed(() => {
 const svgRef = useTemplateRef("glyph");
 const copiedOpen = ref(false);
 async function handleRightClick(ev: PointerEvent) {
+  if (props.disableCopy) return;
   if (!model.value.length) return;
   if (ev.ctrlKey || ev.altKey || ev.shiftKey) return;
   try {
@@ -623,6 +638,9 @@ async function handleRightClick(ev: PointerEvent) {
     toast.error("Failed to copy glyph");
   }
 }
+defineExpose({
+  $el: svgRef,
+});
 </script>
 <style scoped>
 line {
@@ -689,6 +707,7 @@ svg {
       '--s-width-base': sWidth,
       color,
     }"
+    @click="onClick"
     @contextmenu="handleRightClick"
   >
     <g class="top">

@@ -84,7 +84,7 @@ const inverseDefsChanges = computed(
 );
 function onUpdateDefinitions(e: Candidate[]) {
   if (!editWord.value) return;
-  console.log(e.slice(), editWord.value.defs.slice());
+  // console.log(e.slice(), editWord.value.defs.slice());
   if (e.length > editWord.value.defs.length) {
     // a new def was added!
     const oldDefs = new Set(
@@ -242,6 +242,11 @@ async function onSubmit(saveAs = false) {
   display: flex;
   align-items: center;
   gap: var(--size-1);
+  flex-wrap: wrap;
+}
+.title :deep(.glyphs) {
+  display: flex;
+  max-width: calc(100dvw - 16px * 4);
 }
 </style>
 <template>

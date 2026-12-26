@@ -81,6 +81,7 @@ const categoryItems = computed(() => {
     density="compact"
     autocomplete="off"
     :clearable="props.single"
+    closeOnInputClick
   >
     <template #item="{ props, item }">
       <VListItem

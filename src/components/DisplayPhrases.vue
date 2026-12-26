@@ -265,8 +265,11 @@ async function handleDelete(phrase: FullPhrase) {
 }
 .title {
   display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  align-items: flex-start;
+  text-wrap: auto;
+}
+.translation {
+  margin-top: var(--size-1);
 }
 </style>
 <template>
@@ -311,7 +314,8 @@ async function handleDelete(phrase: FullPhrase) {
                     })
                   "
                   ><VIcon>mdi-pencil</VIcon></VBtn
-                >{{ phrase.translation }}<VSpacer /><VBtn
+                ><span class="translation">{{ phrase.translation }}</span
+                ><VSpacer /><VBtn
                   icon
                   size="small"
                   title="Delete Phrase"
