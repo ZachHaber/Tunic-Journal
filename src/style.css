@@ -41,6 +41,11 @@
   --header-height: 64px;
   --fancy-font: Georgia, "Times New Roman", Times, serif;
 }
+@media (hover: none) {
+  :where(html) {
+    --header-height: 0px;
+  }
+}
 
 :where(html) {
   color-scheme: light;

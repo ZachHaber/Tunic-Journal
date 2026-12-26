@@ -145,11 +145,11 @@ export function setGraphemeSideEqual(
   return newGrapheme;
 }
 type WordUpdate = SetOptionalExcept<Word, "id">;
-export function getWordUpdateBase(
-  newWord: SetOptional<Word, "id">,
-  old?: Word,
-): Partial<Word> | undefined {
-  if (!old) return newWord;
+export function getWordUpdateBase<T extends Word>(
+  newWord: SetOptional<T, "id">,
+  old?: T,
+): Partial<T> | undefined {
+  if (!old) return newWord as Partial<T>;
   if (old.type !== newWord.type)
     throw new Error("Type mismatch calculating wordUpdate");
   if (newWord.id && old.id !== newWord.id)
@@ -163,7 +163,7 @@ export function getWordUpdateBase(
       return undefined;
     }
     update.updatedDate = new Date().toISOString();
-    return update;
+    return update as Partial<T>;
   } else if (old.type === "glyph" && newWord.type === "glyph") {
     const update: Partial<GlyphWord> = {};
     if (old.hash !== newWord.hash) {
@@ -185,7 +185,7 @@ export function getWordUpdateBase(
       return undefined;
     }
     update.updatedDate = new Date().toISOString();
-    return update;
+    return update as Partial<T>;
   }
 }
 export function getWordUpdate(
