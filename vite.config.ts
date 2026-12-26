@@ -5,11 +5,11 @@ import VueRouter from "vue-router/vite";
 import vueJsx from "@vitejs/plugin-vue-jsx";
 // https://vite.dev/config/
 export default defineConfig({
-  devtools: {
-    // Remove this `apply` property to enable devtools for build as well
-    apply: "serve",
-  },
-  base: "Tunic-Journal",
+  // devtools: {
+  //   // Remove this `apply` property to enable devtools for build as well
+  //   apply: "serve",
+  // },
+  base: "/Tunic-Journal",
   plugins: [
     VueRouter({ experimental: { paramParsers: true } }),
     vueJsx({}),

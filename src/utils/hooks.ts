@@ -1,3 +1,4 @@
+import { useMediaQuery } from "@vueuse/core";
 import { ref, type ComputedRef } from "vue";
 import { computed, type Ref } from "vue";
 import type { VAutocomplete, VTextField } from "vuetify/components";
@@ -99,3 +100,4 @@ export function useAutocompleteClickOutside<T>({
     "onUpdate:focused": handleFocusChanged,
   }));
 }
+export const isMobile$ = useMediaQuery("(hover: none)");
