@@ -70,8 +70,10 @@ import { toRouteLocation } from "../utils.ts";
         <VCardTitle>About</VCardTitle>
         <VCardText>
           <p>
-            This is a journal to help with translating the language from TUNIC
-            (known as Runic).
+            This is a journal to aid your journey through TUNIC and help you
+            work through figuring out the language from TUNIC (known as Trunic).
+            It will give no answers by itself and thus is a spoiler-free way to
+            work towards understanding!
           </p>
           <p>
             You can input glyphs and possible definitions for them. You can also
