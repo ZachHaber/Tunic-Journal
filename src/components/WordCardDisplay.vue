@@ -10,9 +10,31 @@ const { word, sectionWidth = 50 } = defineProps<{
 </script>
 <style lang="css" scoped>
 .title {
-  display: flex;
+  display: grid;
+  grid-auto-flow: dense;
+  grid:
+    "prepend mid append" max-content
+    "word word word" max-content
+    / max-content 1fr max-content;
+  /* display: flex; */
   justify-content: center;
   align-items: center;
+  &:has(.glyph:only-child) {
+    grid:
+      "word word" max-content
+      / 1fr;
+  }
+  & > :first-child {
+    grid-area: prepend;
+  }
+  & > :last-child:not(.glyph) {
+    grid-area: append;
+  }
+  & > :deep(.glyph) {
+    grid-area: word;
+    justify-self: center;
+    align-self: center;
+  }
 }
 .defCategory {
   color: var(--text-2);
@@ -39,6 +61,7 @@ strong {
     <VCardTitle class="title">
       <slot name="title-prepend"></slot>
       <Glyphs
+        class="glyph"
         centerline
         :color="getColor(word.color)"
         :modelValue="word.graphemes"

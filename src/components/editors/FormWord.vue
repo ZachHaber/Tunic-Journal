@@ -11,7 +11,6 @@ import {
   graphemeIsEmpty,
   hashRegex,
   hashSimilarity,
-  hashWord,
   invertHashGraphemes,
   zIgnore,
 } from "../../utils";
@@ -208,32 +207,6 @@ const editModalOpen = ref(false);
 function openEditModal() {
   editModalOpen.value = true;
 }
-function clearGlyph() {
-  graphemes.value = [];
-}
-async function pasteGlyph() {
-  const [item] = await navigator.clipboard.read();
-  if (!item) return;
-  if (item.types.includes(glyphMime)) {
-    const result = await item.getType(glyphMime).then((blob) => blob.text());
-    if (hashRegex.test(result)) {
-      graphemes.value = invertHashGraphemes(result).slice(0, 2);
-    } else {
-      toast.error(`Invalid glyph pasted! ${result}`);
-    }
-  }
-}
-const copiedOpen = ref<HTMLElement | null>();
-async function copyGlyph(ev: MouseEvent) {
-  const target = ev.currentTarget as HTMLElement | null;
-  await navigator.clipboard.write([
-    new ClipboardItem({ [glyphMime]: hashWord(graphemes.value) }),
-  ]);
-  copiedOpen.value = target;
-  setTimeout(() => {
-    copiedOpen.value = null;
-  }, 2000);
-}
 </script>
 <style lang="css" scoped>
 .word {
@@ -399,23 +372,6 @@ async function copyGlyph(ev: MouseEvent) {
       :predictions="predictions"
       @click:prediction="emit('replaceWord', { word: $event })"
     >
-      <template #actions:prepend>
-        <VBtn @click="clearGlyph">Clear</VBtn>
-        <VSpacer />
-        <VBtn @click="pasteGlyph">Paste <VIcon>mdi-content-paste</VIcon></VBtn>
-        <VBtn @click="copyGlyph" :disabled="!graphemes.length"
-          >Copy <VIcon>mdi-clipboard</VIcon></VBtn
-        >
-        <VTooltip
-          v-if="copiedOpen"
-          :modelValue="!!copiedOpen"
-          :target="copiedOpen"
-          location="bottom center"
-        >
-          Copied. Press the paste while editing a glyph to replace a glyph with
-          this.
-        </VTooltip>
-      </template>
     </MobileGlyphDialog>
     <div class="shifts">
       <VBtn

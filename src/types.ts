@@ -122,80 +122,78 @@ export interface Phrase {
   updatedDate: string;
 }
 
-// export interface DBDeletions {
-//   id: number;
-//   deletedIds: string[];
-
-// }
+export interface SettingsConfig {
+  leftHanded: boolean;
+}
 
 // #region Old DB Types
 
-export type V2GlyphWord = {
-  glyphs: Grapheme[];
-  defs: Candidate[];
-  hash: string;
-  context?: string;
-  pages: number[];
-  categories: string[];
-  type: "glyph";
-  color?: Color;
-  id: number;
-  createdDate: string;
-  updatedDate: string;
-};
-export type V2Word = V2GlyphWord | V3TextWord;
-export interface V3GlyphWord {
-  graphemes: Grapheme[];
-  defs: Candidate[];
-  hash: string;
-  context?: string;
-  pages: number[];
-  categories: string[];
-  type: "glyph";
-  color?: Color;
-  id: number;
-  createdDate: string;
-  updatedDate: string;
-}
-export interface V3TextWord {
-  type: "text";
-  color?: Color;
-  text: string;
-  id: number;
-  createdDate: string;
-  updatedDate: string;
-}
-export type V3Word = V3GlyphWord | V3TextWord;
-export interface V3Phrase {
-  context?: string;
-  centerline: boolean;
-  pages: number[];
-  wordIds: number[];
-  /**
-   * old Deduplicated hashes of the words in the phrase
-   * Not necessarily in the correct order!
-   */
-  wordHashes: string[];
-  id: number;
-  /**
-   * Separate set of categories from the words
-   */
-  categories: string[];
-  /**
-   * The translation for the words in the phrase
-   */
-  translations: string[];
-  /**
-   * The colors for the words in the phrase
-   */
-  colors: (Color | undefined)[];
-  /**
-   * The full translation put together with "___" in place of any words without a translation at all
-   */
-  translation: string;
-  createdDate: string;
-  updatedDate: string;
-}
+// export type V2GlyphWord = {
+//   glyphs: Grapheme[];
+//   defs: Candidate[];
+//   hash: string;
+//   context?: string;
+//   pages: number[];
+//   categories: string[];
+//   type: "glyph";
+//   color?: Color;
+//   id: number;
+//   createdDate: string;
+//   updatedDate: string;
+// };
+// export type V2Word = V2GlyphWord | V3TextWord;
+// export interface V3GlyphWord {
+//   graphemes: Grapheme[];
+//   defs: Candidate[];
+//   hash: string;
+//   context?: string;
+//   pages: number[];
+//   categories: string[];
+//   type: "glyph";
+//   color?: Color;
+//   id: number;
+//   createdDate: string;
+//   updatedDate: string;
+// }
+// export interface V3TextWord {
+//   type: "text";
+//   color?: Color;
+//   text: string;
+//   id: number;
+//   createdDate: string;
+//   updatedDate: string;
+// }
+// export type V3Word = V3GlyphWord | V3TextWord;
+// export interface V3Phrase {
+//   context?: string;
+//   centerline: boolean;
+//   pages: number[];
+//   wordIds: number[];
+//   /**
+//    * old Deduplicated hashes of the words in the phrase
+//    * Not necessarily in the correct order!
+//    */
+//   wordHashes: string[];
+//   id: number;
+//   /**
+//    * Separate set of categories from the words
+//    */
+//   categories: string[];
+//   /**
+//    * The translation for the words in the phrase
+//    */
+//   translations: string[];
+//   /**
+//    * The colors for the words in the phrase
+//    */
+//   colors: (Color | undefined)[];
+//   /**
+//    * The full translation put together with "___" in place of any words without a translation at all
+//    */
+//   translation: string;
+//   createdDate: string;
+//   updatedDate: string;
+// }
 // #endregion Old DB Types
 export interface ReplaceWordEvent {
   word: GlyphWord;

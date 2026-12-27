@@ -23,6 +23,7 @@ import {
 import Glyphs from "./editors/Glyphs.vue";
 import OrderSelect from "./editors/OrderSelect.vue";
 import WordTooltip from "./WordTooltip.vue";
+import { keyWordsGroupBy, keyWordsOrderBy } from "../utils/constants.ts";
 
 const { data: allWords } = useLiveQuery({
   defaultValue: [],
@@ -46,7 +47,7 @@ const groupByBase = {
 type GroupBy = keyof typeof groupByBase;
 
 const groupBys = useStorage<{ dir: SortDir; value: GroupBy }[]>(
-  "tj/words/groupBy",
+  keyWordsGroupBy,
   [{ value: "categories", dir: "asc" }],
   localStorage,
 );
@@ -75,7 +76,7 @@ type OrderBy =
   | "createdDate"
   | "graphemes.length";
 const orderBys = useStorage<{ dir: SortDir; value: OrderBy }[]>(
-  "tj/words/orderBy",
+  keyWordsOrderBy,
   [{ value: "def.def", dir: "asc" }],
   localStorage,
 );

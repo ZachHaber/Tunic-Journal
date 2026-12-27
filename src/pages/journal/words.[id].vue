@@ -9,6 +9,7 @@ import { toast } from "../../helpers.ts";
 import { skipTokenDexie, useLiveQuery } from "../../queries/dexieVue.ts";
 import type { GlyphWord, Word } from "../../types.ts";
 import { formTranslation, toRouteLocation } from "../../utils.ts";
+import { isMobile$, useSettings } from "../../utils/hooks.ts";
 
 definePage({
   name: "View Word",
@@ -115,21 +116,41 @@ async function handleDelete() {
     toast.error("Failed to delete word!");
   }
 }
+const settings = useSettings();
 </script>
 <style lang="css" scoped>
 .wordCard {
+  display: contents;
+}
+.wordCard {
   overflow: unset;
+  position: initial;
   & > :deep(.title) {
     z-index: 1;
     position: sticky;
     top: var(--header-height);
     font-family: var(--fancy-font);
     align-items: flex-start;
+    background-color: var(--surface-1);
   }
 }
 .link {
   font-size: 1.28em;
   color: currentColor;
+}
+.phrases {
+  display: flex;
+  flex-direction: column;
+  gap: var(--size-1);
+}
+.phraseTitle {
+  text-wrap: pretty;
+}
+.showRight {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  reading-flow: flex-visual;
 }
 </style>
 <template>
@@ -144,12 +165,10 @@ async function handleDelete() {
           ><VBtn
             :to="toRouteLocation({ name: 'Edit Word', params: route.params })"
             >Edit Word<VIcon>mdi-pencil</VIcon></VBtn
-          ><VSpacer
-        /></template>
+          ></template
+        >
         <template #title-append
-          ><VSpacer /><VBtn
-            @click="handleDelete"
-            :disabled="phrasesLoading || isLoading"
+          ><VBtn @click="handleDelete" :disabled="phrasesLoading || isLoading"
             >Delete Word<VIcon>mdi-delete</VIcon></VBtn
           ></template
         >
@@ -157,9 +176,11 @@ async function handleDelete() {
 
       <VCard v-if="phrases.length">
         <VCardTitle>Phrases</VCardTitle>
-        <VCardText>
+        <VCardText class="phrases">
           <VCard v-for="phrase of phrases" variant="tonal">
             <VCardTitle
+              class="phraseTitle"
+              :class="{ showRight: !settings.leftHanded && isMobile$ }"
               ><VBtn
                 title="Edit Phrase"
                 icon

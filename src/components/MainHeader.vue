@@ -14,9 +14,10 @@ import Glyphs from "./editors/Glyphs.vue";
 import { exportDB, importInto } from "dexie-export-import";
 import { db } from "../db.ts";
 import { usePalleteOpen } from "../utils/injections.ts";
-import { isMobile$ } from "../utils/hooks.ts";
+import { isMobile$, useSettings } from "../utils/hooks.ts";
 import { toast } from "../helpers.ts";
 import type { GlyphWord, Phrase, Word } from "../types.ts";
+import SettingsDialog from "./editors/SettingsDialog.vue";
 
 const {
   title = "Journal",
@@ -225,6 +226,8 @@ async function handleImportDB(files: File[]) {
   }
 }
 const open = usePalleteOpen();
+const settingsOpen = ref(false);
+const settings = useSettings();
 </script>
 <style lang="css" scoped>
 .logo {
@@ -257,8 +260,25 @@ nav > :deep(.v-navigation-drawer__content) {
   flex-grow: 0;
 }
 </style>
+<style lang="css" module>
+:global(.left-handed) .toolbar {
+  :global(.v-toolbar-title__placeholder) {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0;
+  }
+  > :global(.v-toolbar__content) {
+    flex-direction: row-reverse;
+    reading-flow: flex-flow;
+  }
+}
+</style>
 <template>
-  <VAppBar theme="dark" :location="isMobile$ ? 'bottom' : undefined">
+  <VAppBar
+    theme="dark"
+    :location="isMobile$ ? 'bottom' : undefined"
+    :class="$style.toolbar"
+  >
     <template #title>
       <RouterLink :to="logoTo" class="logo">
         <Glyphs
@@ -274,6 +294,7 @@ nav > :deep(.v-navigation-drawer__content) {
         >Search&nbsp;<kbd>Ctrl K</kbd><VIcon>mdi-magnify</VIcon></VBtn
       >
       <VBtn
+        v-if="!isMobile$"
         :to="
           toRouteLocation({
             name: 'Create',
@@ -289,7 +310,11 @@ nav > :deep(.v-navigation-drawer__content) {
     >
     <VBtn @click="navOpen = !navOpen"><VIcon>mdi-menu</VIcon></VBtn>
   </VAppBar>
-  <VNavigationDrawer v-model="navOpen" location="end" captureFocus>
+  <VNavigationDrawer
+    v-model="navOpen"
+    :location="settings.leftHanded ? 'start' : 'end'"
+    captureFocus
+  >
     <VListItem
       title="Create"
       :to="
@@ -306,6 +331,11 @@ nav > :deep(.v-navigation-drawer__content) {
     ></VListItem>
     <VSpacer />
     <VListItem
+      title="Settings"
+      prependIcon="mdi-cog"
+      @click="settingsOpen = true"
+    ></VListItem>
+    <VListItem
       title="Export DB"
       @click="handleExportDB"
       prependIcon="mdi-database"
@@ -320,4 +350,5 @@ nav > :deep(.v-navigation-drawer__content) {
       class="import"
     />
   </VNavigationDrawer>
+  <SettingsDialog v-model="settingsOpen" />
 </template>

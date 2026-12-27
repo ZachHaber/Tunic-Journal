@@ -385,16 +385,6 @@ const [DefineCopyCreateButtons, CopyCreateButtons] = createReusableTemplate();
         :predictions="filteredGlyphs.map((item) => item.glyph)"
         @click:prediction="onGlyphPredictionClick"
       >
-        <template #actions:prepend>
-          <VBtn @click="searchGraphemes = []">Clear</VBtn>
-          <VSpacer />
-          <VBtn @click="handlePaste"
-            >Paste <VIcon>mdi-content-paste</VIcon></VBtn
-          >
-          <VBtn :disabled="!searchGraphemes.length" @click="handleCopy"
-            >Copy <VIcon>mdi-clipboard</VIcon></VBtn
-          >
-        </template>
       </MobileGlyphDialog>
     </template>
     <template #item="{ props, item }">

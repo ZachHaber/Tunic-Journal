@@ -3,8 +3,16 @@ import { computed, reactive, ref, useTemplateRef } from "vue";
 import type { GlyphWord, Grapheme } from "../../types";
 import Glyphs from "./Glyphs.vue";
 import { useDebounceFn, useResizeObserver } from "@vueuse/core";
-import { getColor } from "../../utils.ts";
+import {
+  getColor,
+  glyphMime,
+  hashRegex,
+  hashWord,
+  invertHashGraphemes,
+} from "../../utils.ts";
 import WordTooltip from "../WordTooltip.vue";
+import { useSettings } from "../../utils/hooks.ts";
+import { toast } from "../../helpers.ts";
 const { centerline = true, predictions } = defineProps<{
   centerline?: boolean;
   predictions?: GlyphWord[];
@@ -65,6 +73,31 @@ function onDrag(ev: PointerEvent) {
   glyphEl.scrollLeft = glyphX;
 }
 const debouncedDrag = useDebounceFn(onDrag, 10, { maxWait: 20 });
+const settings = useSettings();
+async function handlePaste() {
+  const [item] = await navigator.clipboard.read();
+  if (!item) return;
+  if (item.types.includes(glyphMime)) {
+    const result = await item.getType(glyphMime).then((blob) => blob.text());
+    if (hashRegex.test(result)) {
+      modelValue.value = invertHashGraphemes(result).slice(0, 2);
+    } else {
+      toast.error(`Invalid glyph pasted! ${result}`);
+    }
+  }
+}
+const copiedOpen = ref<HTMLElement | null>();
+async function handleCopy(ev: MouseEvent) {
+  const target = ev.currentTarget as HTMLElement | null;
+  await navigator.clipboard.write([
+    new ClipboardItem({ [glyphMime]: hashWord(modelValue.value) }),
+  ]);
+  copiedOpen.value = target;
+  // copiedOpen.value = true;
+  setTimeout(() => {
+    copiedOpen.value = null;
+  }, 2000);
+}
 </script>
 <style lang="css" scoped>
 .editText {
@@ -127,6 +160,9 @@ const debouncedDrag = useDebounceFn(onDrag, 10, { maxWait: 20 });
   display: flex;
   align-content: center;
   padding: var(--size-1);
+}
+.leftHandedActions {
+  justify-content: flex-start;
 }
 </style>
 <style lang="css" module>
@@ -202,10 +238,44 @@ const debouncedDrag = useDebounceFn(onDrag, 10, { maxWait: 20 });
         </div>
       </slot>
       <slot name="extras"></slot>
-      <VCardActions>
-        <slot name="actions:prepend"></slot>
-        <VBtn @click="open = false">Close</VBtn>
-        <slot name="actions:append"></slot>
+      <VCardActions :class="{ leftHandedActions: settings.leftHanded }">
+        <template v-if="settings.leftHanded">
+          <slot name="actions:append" :leftHanded="settings.leftHanded"></slot>
+          <VBtn @click="open = false">Close</VBtn>
+          <slot name="actions:prepend" :leftHanded="settings.leftHanded">
+            <VBtn :disabled="!modelValue.length" @click="handleCopy"
+              >Copy <VIcon>mdi-clipboard</VIcon></VBtn
+            >
+            <VBtn @click="handlePaste"
+              >Paste <VIcon>mdi-content-paste</VIcon></VBtn
+            >
+            <VSpacer />
+            <VBtn @click="modelValue = []">Clear</VBtn>
+          </slot>
+        </template>
+        <template v-else>
+          <slot name="actions:prepend" :leftHanded="settings.leftHanded">
+            <VBtn @click="modelValue = []">Clear</VBtn>
+            <VSpacer />
+            <VBtn @click="handlePaste"
+              >Paste <VIcon>mdi-content-paste</VIcon></VBtn
+            >
+            <VBtn :disabled="!modelValue.length" @click="handleCopy"
+              >Copy <VIcon>mdi-clipboard</VIcon></VBtn
+            >
+          </slot>
+          <VBtn @click="open = false">Close</VBtn>
+          <slot name="actions:append" :leftHanded="settings.leftHanded"></slot>
+        </template>
+        <VTooltip
+          v-if="copiedOpen"
+          :modelValue="!!copiedOpen"
+          :target="copiedOpen"
+          location="bottom center"
+        >
+          Copied. Press the paste button in this modal to replace a glyph with
+          this.
+        </VTooltip>
       </VCardActions>
     </VCard>
   </VDialog>

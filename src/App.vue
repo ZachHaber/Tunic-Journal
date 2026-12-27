@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import CommandPallete from "./components/CommandPallete.vue";
+import { useSettings } from "./utils/hooks.ts";
 import { useProvidePalleteOpen } from "./utils/injections.ts";
 
 useProvidePalleteOpen();
+const settings = useSettings();
 </script>
 
 <script setup lang="ts"></script>
@@ -12,7 +14,7 @@ useProvidePalleteOpen();
 } */
 </style>
 <template>
-  <VApp>
+  <VApp :class="{ 'left-handed': settings.leftHanded }">
     <CommandPallete />
     <VMain><RouterView /></VMain>
   </VApp>

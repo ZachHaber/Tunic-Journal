@@ -1041,6 +1041,12 @@ async function paste() {
   padding-top: 0;
   margin-top: var(--size-1);
 }
+.saveActions {
+  justify-content: flex-end;
+  .left-handed & {
+    justify-content: flex-start;
+  }
+}
 </style>
 <template>
   <VCard>
@@ -1199,7 +1205,7 @@ async function paste() {
         "
       />
     </VCardText>
-    <VCardActions>
+    <VCardActions class="saveActions">
       <VBtn
         color="primary"
         variant="elevated"

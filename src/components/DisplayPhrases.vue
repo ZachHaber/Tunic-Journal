@@ -18,6 +18,8 @@ import DisplayPhrase from "./editors/DisplayPhrase.vue";
 import OrderSelect from "./editors/OrderSelect.vue";
 import { toast } from "../helpers.ts";
 import { useRoute } from "vue-router";
+import { keyPhrasesGroupBy, keyPhrasesOrderBy } from "../utils/constants.ts";
+import { isMobile$, useSettings } from "../utils/hooks.ts";
 
 type FullPhrase = Phrase & {
   words: (Word | undefined)[];
@@ -68,7 +70,7 @@ watch(
   { flush: "post" },
 );
 const groupBys = useStorage<{ dir: SortDir; value: GroupBy }[]>(
-  "tj/phrases/groupBy",
+  keyPhrasesGroupBy,
   [],
   localStorage,
 );
@@ -80,7 +82,7 @@ type OrderBy =
   | "updatedDate"
   | "wordIds.length";
 const orderBys = useStorage<{ dir: SortDir; value: OrderBy }[]>(
-  "tj/phrases/orderBy",
+  keyPhrasesOrderBy,
   [{ value: "translation", dir: "asc" }],
   localStorage,
 );
@@ -247,6 +249,7 @@ async function handleDelete(phrase: FullPhrase) {
     toast.error("Failed to delete phrase!");
   }
 }
+const settings = useSettings();
 </script>
 <style lang="css" scoped>
 .phraseDisplay {
@@ -263,13 +266,22 @@ async function handleDelete(phrase: FullPhrase) {
   flex-direction: column;
   gap: var(--size-3);
 }
-.title {
+.phraseTitle {
   display: flex;
   align-items: flex-start;
   text-wrap: auto;
+  text-align: start;
 }
 .translation {
   margin-top: var(--size-1);
+  text-wrap: pretty;
+  flex-grow: 1;
+}
+.showRight {
+  display: flex;
+  flex-direction: row-reverse;
+  justify-content: space-between;
+  reading-flow: flex-visual;
 }
 </style>
 <template>
@@ -302,7 +314,9 @@ async function handleDelete(phrase: FullPhrase) {
             :key="`${phrase.id}${phrase.categoriesSingle}${phrase.pagesSingle}`"
           >
             <VCard variant="tonal" :class="`id${phrase.id}`">
-              <VCardTitle class="title"
+              <VCardTitle
+                class="phraseTitle"
+                :class="{ showRight: !settings.leftHanded && isMobile$ }"
                 ><VBtn
                   title="Edit Phrase"
                   icon
@@ -315,7 +329,7 @@ async function handleDelete(phrase: FullPhrase) {
                   "
                   ><VIcon>mdi-pencil</VIcon></VBtn
                 ><span class="translation">{{ phrase.translation }}</span
-                ><VSpacer /><VBtn
+                ><VBtn
                   icon
                   size="small"
                   title="Delete Phrase"

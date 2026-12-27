@@ -1,8 +1,10 @@
-import { useMediaQuery } from "@vueuse/core";
+import { useLocalStorage, useMediaQuery } from "@vueuse/core";
 import { ref, type ComputedRef } from "vue";
 import { computed, type Ref } from "vue";
 import type { VAutocomplete, VTextField } from "vuetify/components";
 import type { VMenuProps } from "vuetify/types";
+import type { SettingsConfig } from "../types";
+import { keySettings, settingsDefaults } from "./constants";
 
 export interface UseAutocompleteClickOutsideOpts<T> {
   search: Ref<string>;
@@ -101,3 +103,12 @@ export function useAutocompleteClickOutside<T>({
   }));
 }
 export const isMobile$ = useMediaQuery("(hover: none)");
+
+export function useSettings() {
+  const settings = useLocalStorage<SettingsConfig>(
+    keySettings,
+    settingsDefaults,
+    { mergeDefaults: true },
+  );
+  return settings;
+}
