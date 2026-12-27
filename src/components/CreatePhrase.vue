@@ -40,7 +40,6 @@ import PageSelect from "./editors/PageSelect.vue";
 import EditWord from "./editors/EditWord.vue";
 import { usePalleteData } from "../utils/injections.ts";
 import Glyphs from "./editors/Glyphs.vue";
-import type { Except } from "type-fest";
 
 const {
   fullPhrase,
@@ -729,7 +728,7 @@ async function submit() {
     ),
   );
   const [wordsToAdd, wordsToUpdate] = wordsToAddBase.reduce<
-    [Except<Word, "id">[], { key: string; changes: Partial<Word> }[]]
+    [Word[], { key: string; changes: Partial<Word> }[]]
   >(
     (acc, { id, ...word }) => {
       // This is an update to an existing word!
@@ -750,7 +749,7 @@ async function submit() {
         }
       } else {
         // Otherwise, this is a brand new word! We don't want temporary ids in the DB!
-        acc[0].push(word);
+        acc[0].push({ id, ...word });
       }
       return acc;
     },
@@ -761,9 +760,12 @@ async function submit() {
     await db.transaction("rw", [db.phrases, db.words], async (trans) => {
       // console.log(wordsToAdd);
       await trans.words.bulkUpdate(wordsToUpdate);
-      const result = await trans.words.bulkPut(wordsToAdd, { allKeys: true });
+      const result = await trans.words.bulkPut(
+        wordsToAdd.map(({ id, ...word }) => word),
+        { allKeys: true },
+      );
       const addedWords = new Map(
-        wordsToAddBase.map((word, index) => [
+        wordsToAdd.map((word, index) => [
           word.type === "glyph" ? word.hash : word.id,
           {
             ...word,
@@ -781,6 +783,9 @@ async function submit() {
           )?.id;
           if (!newId) {
             console.info(word);
+            toast.error(
+              `${word.type === "glyph" ? word.hash : word.data.text} missing its official id!`,
+            );
             throw TypeError(
               `${word.type === "glyph" ? word.hash : word.data.text} missing its official id!`,
             );
